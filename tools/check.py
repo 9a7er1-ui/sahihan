@@ -25,6 +25,8 @@ for k, n in (('b', 2253), ('m', 2176)):
     need('أبواب ' + k, all(0 <= h['c'] < len(T[k]) for h in D)); need('غريب ' + k, all(i < len(G) for h in D for i in h.get('g', [])))
     for f, s in (('f', 250), ('w', 2000), ('k', 400), ('d', 1600)):
         need(f'شرح {f} في {k}', all(f"{'n' if f == 'k' else f}{h[f] // s}" in L for h in D if h.get(f)))
+I = {n: e for c in range(7) for n, e in rd(f'i{c}').items()}
+need('شرح ابن رجب', len(I) >= 820 and set(I) == set(T['i']) and all(isinstance(e, dict) or isinstance(I.get(str(e)), dict) for e in I.values()) and "'شرح ابن رجب'" in js)
 E = {i: e for s in range(10) for i, e in rd(f'e{s}').items()}
 need('الموسوعة', len(E) >= 2500 and all(str(h['e']) in E and (not h['y'] & 1 or E[str(h['e'])]['w']) for k in 'bm' for h in rd(k) if h.get('e')))
 need('الغريب', len(G) >= 3791 and all(u[0] in 'bm' for x in G for u in x['u']))
