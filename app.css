@@ -79,7 +79,7 @@ article.kept::before{background:radial-gradient(circle,var(--tone) 0 4px,var(--p
 /* محاذاة من الجهتين، والسطر الأخير من اليمين. وإذا ضاق السطر عن كلمات كافية رجع إلى اليمين حتى لا تتسع المسافات */
 .matn,.tx,dl{container-type:inline-size}dl{font-size:var(--fs2)}
 .matn p,.tx p,.tx.own,dd{text-align:justify;text-align-last:start;text-wrap:pretty}
-@container (max-width:9.5em){.matn p,.tx p,dd{text-align:start}}
+@container (max-width:9.5em){.matn p,.tx p,.tx li,dd{text-align:start}}
 .say{color:var(--say)}
 .gw{text-decoration:underline dotted var(--tone);text-decoration-thickness:2px;text-underline-offset:.42em;cursor:pointer}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
@@ -100,6 +100,8 @@ article.kept::before{background:radial-gradient(circle,var(--tone) 0 4px,var(--p
 .quiet{border:1px solid var(--line);background:var(--page)}
 dl{margin:0}dt{font:700 calc(var(--fs2)*1.05)/1.7 var(--matn);color:var(--tone)}
 dd{margin:0 0 14px;font:400 var(--fs2)/1.9 var(--matn);color:var(--text)}dd small{display:block;font:14px/1.7 var(--ui);color:var(--soft)}
+.enc{margin:10px 0 0}.enc a{color:var(--tone);display:inline-block;padding:6px 0}.next{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.tx ol{list-style:none;margin:0;padding:0}.tx li{position:relative;padding-inline-start:1.9em;margin-bottom:.35em;text-align:justify;text-align-last:start;text-wrap:pretty}.tx li::before{content:attr(data-i);position:absolute;inset-inline-start:0;color:var(--tone);font-weight:700}
 textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:8px;background:var(--page);padding:12px;font:400 var(--fs2)/1.8 var(--matn)}
 .links a{display:flex;align-items:center;min-height:48px;font-weight:600;color:var(--tone);border-bottom:1px solid var(--line)}.links a:last-child{border:0}
 

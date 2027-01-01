@@ -82,7 +82,8 @@ const key=(b,h)=>b+'-'+h.n;
 const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
-const kinds=h=>[...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...(h.g?.length?[['g',`الغريب (${ar(h.g.length)})`]]:[]),['l','روابط']];
+// e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
+const kinds=h=>[...(h.g?.length||h.y&1||h.fn?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
 const noteBtn=s=>`<button data-sh="n" aria-expanded="false" class="${s.note?'on':''}">${s.note?'فائدتي':'فائدة'}</button>`;
 function card(b,h,prev){
@@ -131,7 +132,7 @@ function step(d){
   pickHadith(H[i]);$(`#${book}-${H[i].n}`).scrollIntoView({block:'start'})}
 function fill(el,k,h){
   const b=book,id=key(b,h);el.setAttribute('aria-live','off');
-  if(k==='g')el.innerHTML=`<div class="sh"><p class="src">تفسير غريب ما في الصحيحين للحميدي (ت ٤٨٨هـ)</p><dl>${h.g.map(gl).join('')}</dl></div>`;
+  if('gxv'.includes(k)){if(k!=='g')ls.set('kind',k);el.job=k+id;el.innerHTML='<p class="note">يُفتح…</p>';ency(el,k,h,k+id).catch(()=>el.job===k+id&&fail(el))}
   else if(k==='l')el.innerHTML=links(b,h);
   else if(k==='n'){el.innerHTML='<div class="sh"><textarea aria-label="فائدتي على الحديث" placeholder="اكتب فائدتك على هذا الحديث"></textarea><div class="row"><button class="main">حفظ الفائدة</button></div></div>';
     const x=el.querySelector('textarea');x.value=ls.get('draft-'+id,'')||saved[id]?.note||'';x.oninput=()=>ls.set('draft-'+id,x.value);
@@ -159,6 +160,14 @@ async function sharh(el,k,h,n,job){
   if(pan){const o=new IntersectionObserver(x=>{if(!more.isConnected)return o.disconnect();if(x[0].isIntersecting){grow();o.unobserve(more);if(more.isConnected)o.observe(more)}},{root:panel,rootMargin:'1500px'});if(more.isConnected)o.observe(more)}
   el.querySelector('[data-copysh]').onclick=()=>copy(e.t.join('\n')+`\n[${name}، ${sahih} ${ar(n)}]`);
   el.querySelectorAll('[data-at]').forEach(x=>x.onclick=()=>sharh(el,k,h,+x.dataset.at,job).catch(()=>fail(el)))}
+// موسوعة الأحاديث النبوية: يُعرض النص كما نُشر دون تعديل، مع المصدر ورقم الإصدار ورابط الحديث
+async function ency(el,k,h,job){
+  const d=h.y&({g:1,x:2,v:4}[k])?(await load('e'+h.e%10).catch(e=>{if(k!=='g'||!(h.g?.length||h.fn))throw e}))?.[h.e]:null;if(el.job!==job)return;
+  const from=`<p class="src enc">موسوعة الأحاديث النبوية، الإصدار ١٫٩٫٠. <a href="https://hadeethenc.com/ar/browse/hadith/${h.e}" target="_blank" rel="noopener">HadeethEnc.com</a></p>`, head=d?`<p class="src">${esc(show(d.t))}</p>`:'';
+  if(k==='g'){el.innerHTML='<div class="sh">'+(h.fn?`<dl>${h.fn.map(f=>`<dd>${esc(show(f))}</dd>`).join('')}</dl>`:'')+(d?`<dl>${d.w.map(([w,x])=>(w?`<dt>${esc(show(w))}</dt>`:'')+`<dd>${esc(show(x))}</dd>`).join('')}</dl>${from}`:'')+(h.g?.length?`<p class="src${d||h.fn?' next':''}">تفسير غريب ما في الصحيحين للحميدي (ت ٤٨٨هـ)</p><dl>${h.g.map(gl).join('')}</dl>`:'')+'</div>';return}
+  const A=k==='x'?d.x:d.b, name=k==='x'?'الشرح الميسر':'الفوائد';
+  el.innerHTML=`<div class="sh"><h3>${name}</h3>${head}<div class="tx">${k==='x'?A.map(t=>`<p>${esc(show(t))}</p>`).join(''):`<ol>${A.map((t,i)=>`<li data-i="${ar(i+1)}">${esc(show(t))}</li>`).join('')}</ol>`}</div>${from}<div class="row"><button class="quiet" data-cp>نسخ ${name}</button></div></div>`;
+  el.querySelector('[data-cp]').onclick=()=>copy(A.map((t,i)=>(k==='v'?ar(i+1)+'. ':'')+t).join('\n')+`\n[موسوعة الأحاديث النبوية، الإصدار ١٫٩٫٠، https://hadeethenc.com/ar/browse/hadith/${h.e}]`)}
 const fail=el=>el.innerHTML='<p class="note">هذا الشرح غير محمّل على جهازك. اتصل بالإنترنت ثم افتحه مرة أخرى.</p>';
 const gl=i=>`<dt>${esc(show(G[i].w))}</dt><dd>${esc(show(G[i].x))}<small>${esc(G[i].m)}${G[i].pg?'، ص '+ar(G[i].pg):''}</small></dd>`;
 // الدرر السنية: سبع كلمات متتابعة من لفظ الحديث، مع حصر النتائج في البخاري أو مسلم
@@ -394,7 +403,7 @@ function settings(){
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
-   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).<br>الجمع بين الصحيحين للحميدي (ت ٤٨٨هـ).</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. والغريب من كتاب الحميدي.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
+   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).<br>الجمع بين الصحيحين للحميدي (ت ٤٨٨هـ).</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
    dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
