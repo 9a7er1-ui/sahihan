@@ -18,8 +18,10 @@ let mine={}; // كتبي الخاصة المحفوظة على هذا الجها�
 const under=()=>{const r=new Set(Object.values(mine).flatMap(x=>x.replaces||[]));return Object.keys(BOOK).filter(b=>r.has(b)&&!mine[b])};
 const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
 // الشروح: [الزر، الكتاب وصاحبه، عدد الأحاديث في الملف، رقمه في الشاملة، الصحيح، الملف]
-const SH={f:['فتح الباري','فتح الباري لابن حجر العسقلاني (ت ٨٥٢هـ)',250,1673,'البخاري','f'],w:['التوشيح','التوشيح للسيوطي (ت ٩١١هـ)',2000,18176,'البخاري','w'],k:['شرح النووي','المنهاج للنووي (ت ٦٧٦هـ)',400,1711,'مسلم','n'],d:['الديباج','الديباج للسيوطي (ت ٩١١هـ)',1600,1712,'مسلم','d']};
-const ORDER=['f','w','k','d'];
+const SH={f:['فتح الباري','فتح الباري لابن حجر العسقلاني (ت ٨٥٢هـ)',250,1673,'البخاري','f'],i:['شرح ابن رجب','فتح الباري لابن رجب الحنبلي (ت ٧٩٥هـ)',200,137,'البخاري','i'],w:['التوشيح','التوشيح للسيوطي (ت ٩١١هـ)',2000,18176,'البخاري','w'],k:['شرح النووي','المنهاج للنووي (ت ٦٧٦هـ)',400,1711,'مسلم','n'],d:['الديباج','الديباج للسيوطي (ت ٩١١هـ)',1600,1712,'مسلم','d']};
+const ORDER=['f','i','w','k','d'];
+// شرح ابن رجب بلغ أثناء كتاب السهو، وبه بياض. toc.i: رقم الحديث في البخاري وطول شرحه، وtoc.r: مواضعه المطابقة لفظًا في هذا الشرح. يُفتح عند رقم الحديث، فإن قصر شرحه هناك فعند أطول مواضعه
+const rajab=h=>{const L=toc.i||{},o=h.b?.[0];return !o?0:L[o]>=600?o:[o,...(toc.r?.[o]||[])].reduce((m,x)=>(L[x]||0)>(L[m]||0)?x:m,0)};
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('sahihan-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('sahihan-'+k,JSON.stringify(v))}catch{}}};
 
 // ---------- تحميل البيانات (ملفات مضغوطة، والعنوان يحمل بصمة الملف)
@@ -99,7 +101,7 @@ function card(b,h,prev){
   return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre"><p>${esc(show(h.pre))}</p></div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
 
 // ---------- القراءة
-async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;data[b]=r}return data[b]}
+async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;for(const h of r){const n=rajab(h);if(n)h.i=n}data[b]=r}return data[b]}
 function chrome(m){mode=m;body.dataset.mode=m;body.dataset.b=hue(book);
   $$('[data-book]').forEach(x=>x.setAttribute('aria-current',m==='read'&&x.dataset.book===book));$('#others')?.setAttribute('aria-current',m==='read'&&under().includes(book));
   for(const[i,k]of[['search','search'],['gharib','gharib'],['saved','saved']])$('#go-'+i).setAttribute('aria-current',m===k);
@@ -153,9 +155,9 @@ async function sharh(el,k,h,n,job){
   const[,name,st,,sahih,f]=SH[k];let d=await load(f+Math.floor(n/st)),e=d[n];
   if(typeof e==='number')e=(await load(f+Math.floor(e/st)))[e];
   if(el.job!==job)return;
-  const places=k==='f'&&h.a?.length>1?`<div class="pl"><span>مواضعه في البخاري:</span>${h.a.map(x=>`<button data-at="${x}" aria-pressed="${x===n}">${ar(x)}</button>`).join('')}</div>`:'';
+  const at_=k==='f'?h.a||[]:k==='i'?toc.r[h.b[0]]||[]:[], places=at_.length>1?`<div class="pl"><span>مواضعه في ${k==='i'?'هذا الشرح':'البخاري'}:</span>${at_.map(x=>`<button data-at="${x}" aria-pressed="${x===n}">${ar(x)}</button>`).join('')}</div>`:'';
   // الشرح قد يكون تحت موضع آخر للحديث، فيُذكر رقمه ورقم الموضع
-  const own=h.b&&'wf'.includes(k)?h.b[0]:h.m&&'dk'.includes(k)?h.m:n, here=own===n||e.n.includes(own), pan=!!el.closest('#panel');
+  const own=h.b&&'wfi'.includes(k)?h.b[0]:h.m&&'dk'.includes(k)?h.m:n, here=own===n||e.n.includes(own), pan=!!el.closest('#panel');
   const place=`${sahih} ${ar(own)}${here?'':'، وشرحه عند رقم '+ar(n)}`;
   const ps=a=>a.map(t=>`<p>${secs(t)}</p>`).join('');
   const upTo=(i,len)=>{let s=0;while(i<e.t.length&&s<len)s+=e.t[i++].length;return i};
@@ -414,7 +416,7 @@ function settings(){
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
-   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
+   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، وفتح الباري لابن رجب (من أول الإيمان إلى السهو، وفيه مواضع ناقصة في الأصل)، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
    dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
