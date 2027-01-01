@@ -67,7 +67,7 @@ const size=(k,v)=>keepPlace(()=>{set[k]=Math.max(16,Math.min(46,v));applySet()})
 
 // ---------- متن الحديث: ما بين علامات التنصيص ملوّن (وليس كله من كلام النبي ﷺ)، والكلمات الغريبة تحتها نقط
 function matn(h){
-  const heads=(h.g||[]).map(i=>[i,norm(G[i].w).split(' ')]);
+  const heads=(h.g||[]).map(i=>[i,norm(G[i].w).split(' ')]);if(h.v)return runs(h,heads);
   return show(h.t).split('\n').map(p=>{
     const q=(p.match(/"/g)||[]).length%2===0, parts=p.split(q?/(«[^»]*»|"[^"]*"|﴿[^﴾]*﴾)/:/(«[^»]*»)/);
     return '<p>'+parts.map((s,i)=>{const t=word(s,heads);return i%2&&s[0]!=='﴿'?`<span class="say">${t}</span>`:t}).join('')+'</p>'}).join('')}
@@ -78,18 +78,25 @@ function word(s,heads){
   for(const[g,hw]of heads)for(let a=0;a+hw.length<=ix.length;a++)if(hw.every((w,k)=>[...forms(w)].some(x=>ix[a+k][1].has(x)))&&!ix.slice(a,a+hw.length).some(x=>x[2])){ix.slice(a,a+hw.length).forEach(x=>x[2]=1);open[ix[a][0]]=g;close[ix[a+hw.length-1][0]]=1;break}
   return tk.map((w,i)=>(i in open?`<span class="gw" role="button" tabindex="0" data-g="${open[i]}">`:'')+esc(w)+(i in close?'</span>':'')).join('')}
 const key=(b,h)=>b+'-'+h.n;
+// o رقم الحديث المعروض في كتاب يبدأ ترقيمه من جديد في كل قسم. واسم الباب فيه «القسم|الكتاب»
+const no=h=>ar(h.o||h.n), part=(b,c)=>{const t=toc[b][c]||'',i=t.indexOf('|');return i<0?'':t.slice(0,i)}, chap=(b,c)=>show(toc[b][c].replace('|','، '));
+// v مقاطع المتن في الكتاب الخاص: [الطول، النوع]: ١ لفظ نبوي، ٢ أحمر، ٤ أخضر، ٨ علامة حاشية
+function runs(h,heads){
+  let i=0,o='<p>';for(const[l,k]of h.v){const c=[k&1&&'say',k&2&&'vr',k&4&&'vg'].filter(Boolean).join(' ');
+    o+=h.t.slice(i,i+=l).split('\n').map(x=>x&&(k&8?`<sup>(${x.replace(/[⁽⁾]/g,'')})</sup>`:c?`<span class="${c}">${word(show(x),heads)}</span>`:word(show(x),heads))).join('</p><p>')}
+  return o+'</p>'}
 // مقطع الصوت من ملف الكتاب الخاص: [من حديث، إلى حديث، الرابط]
 const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
 // e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
-const kinds=h=>[...(h.g?.length||h.y&1||h.fn?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
+const kinds=h=>[...(h.g?.length||h.y&1||h.fn?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
 const noteBtn=s=>`<button data-sh="n" aria-expanded="false" class="${s.note?'on':''}">${s.note?'فائدتي':'فائدة'}</button>`;
 function card(b,h,prev){
   const s=saved[key(b,h)]||{};
   const ref=[h.b&&'البخاري '+h.b.map(ar).join('، '),h.m&&'مسلم '+ar(h.m)].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${ar(h.n)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">باب: ${esc(show(h.bab))}</p>`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
+  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre"><p>${esc(show(h.pre))}</p></div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
 
 // ---------- القراءة
 async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;data[b]=r}return data[b]}
@@ -97,10 +104,10 @@ function chrome(m){mode=m;body.dataset.mode=m;body.dataset.b=hue(book);
   $$('[data-book]').forEach(x=>x.setAttribute('aria-current',m==='read'&&x.dataset.book===book));$('#others')?.setAttribute('aria-current',m==='read'&&under().includes(book));
   for(const[i,k]of[['search','search'],['gharib','gharib'],['saved','saved']])$('#go-'+i).setAttribute('aria-current',m===k);
   $('meta[name=theme-color]').content=getComputedStyle(body).getPropertyValue('--bind').trim().startsWith('var')?'#7a1a27':{b:'#7a1a27',m:'#17456f',j:'#54275f'}[hue(book)]}
-const chapList=()=>toc[book].map((t,i)=>`<button class="chap" data-ch="${i}" aria-current="${i===ch}">${esc(show(t))}</button>`).join('');
+const chapList=()=>toc[book].map((t,i)=>{const p=part(book,i);return `${p&&p!==part(book,i-1)?`<p class="part">${esc(p)}</p>`:''}<button class="chap" data-ch="${i}" aria-current="${i===ch}">${esc(show(p?t.slice(p.length+1):t))}</button>`}).join('');
 const rows=(a,z)=>H.slice(a,z).map((h,k)=>card(book,h,H[a+k-1]?.bab)).join('');
 function addDown(){if(hi>=H.length)return;const z=Math.min(H.length,hi+12);$('#list').insertAdjacentHTML('beforeend',rows(hi,z));hi=z;if(hi>=H.length){io?.disconnect();endOf()}}
-const endOf=()=>$('#end').innerHTML=ch<toc[book].length-1?`<p style="text-align:center;padding-top:22px"><button class="main" data-ch="${ch+1}">${esc(show(toc[book][ch+1]))}</button></p>`:'<p class="note" style="text-align:center">آخر الكتاب</p>';
+const endOf=()=>$('#end').innerHTML=ch<toc[book].length-1?`<p style="text-align:center;padding-top:22px"><button class="main" data-ch="${ch+1}">${esc(chap(book,ch+1))}</button></p>`:'<p class="note" style="text-align:center">آخر الكتاب</p>';
 function addUp(){const a=Math.max(0,lo-12),y=root.scrollHeight;$('#list').insertAdjacentHTML('afterbegin',rows(a,lo));lo=a;if(!lo)$('#before').remove();scrollBy(0,root.scrollHeight-y)}
 async function read(b,c,n){
   book=b;chrome('read');ls.set('book',b);
@@ -111,7 +118,7 @@ async function read(b,c,n){
   ch=Math.min(c??0,toc[b].length-1);
   H=R.filter(h=>h.c===ch);lo=hi=n!=null?Math.max(0,H.findIndex(h=>h.n===n)):0;
   side.innerHTML=chapList();const on=side.querySelector('[aria-current=true]');if(on)side.scrollTop=on.offsetTop-side.clientHeight/3;
-  view.innerHTML=`<div class="where"><button id="pick">${ICON.list}<span style="flex:1">${esc(show(toc[b][ch]))}</span>${ICON.down}</button><span class="zoom"><button data-z="fs,-2" aria-label="تصغير خط الحديث">أ−</button><button data-z="fs,2" aria-label="تكبير خط الحديث">أ+</button></span><input id="num" inputmode="numeric" placeholder="رقم" aria-label="اذهب إلى حديث برقمه"></div>${lo?`<button id="before" class="chap">${ICON.up.replace('<svg','<svg width="18"')} الأحاديث السابقة في الباب</button>`:''}<div id="list"></div><div id="end"></div>`;
+  view.innerHTML=`<div class="where"><button id="pick">${ICON.list}<span style="flex:1">${esc(chap(b,ch))}</span>${ICON.down}</button><span class="zoom"><button data-z="fs,-2" aria-label="تصغير خط الحديث">أ−</button><button data-z="fs,2" aria-label="تكبير خط الحديث">أ+</button></span><input id="num" inputmode="numeric" placeholder="رقم" aria-label="اذهب إلى حديث برقمه"></div>${lo?`<button id="before" class="chap">${ICON.up.replace('<svg','<svg width="18"')} الأحاديث السابقة في الباب</button>`:''}${mine[b]?.key&&H.some(h=>h.v?.some(x=>x[1]&6))?`<p class="key">${mine[b].key.map(x=>`<span class="v${x[0]==='r'?'r':'g'}">${esc(x[1])}</span>`).join('')}</p>`:''}<div id="list"></div><div id="end"></div>`;
   io?.disconnect();addDown();io=new IntersectionObserver(e=>e[0].isIntersecting&&addDown(),{rootMargin:'1200px'});io.observe($('#end'));
   scrollTo(0,0);if(H[lo])pickHadith(H[lo]);track()}
 
@@ -122,7 +129,7 @@ function pickHadith(h,k){
   if(!wide()||mode!=='read')return;
   const K=kinds(h).map(x=>x[0]);const last=ls.get('kind','f');
   k=k||(K.includes(last)?last:K[0]);
-  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${ar(h.n)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${listen(book,h)}${chips(h,k)}<button data-sh="n" aria-expanded="${k==='n'}" class="${saved[key(book,h)]?.note?'on':''}">${saved[key(book,h)]?.note?'فائدتي':'فائدة'}</button></div></div><div class="slot"></div>`;
+  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${no(h)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${listen(book,h)}${chips(h,k)}<button data-sh="n" aria-expanded="${k==='n'}" class="${saved[key(book,h)]?.note?'on':''}">${saved[key(book,h)]?.note?'فائدتي':'فائدة'}</button></div></div><div class="slot"></div>`;
   panel.scrollTop=0;fill(panel.querySelector('.slot'),k,h)}
 function step(d){
   if(mode!=='read'||!cur)return;const i=H.indexOf(cur)+d;
@@ -133,6 +140,7 @@ function step(d){
 function fill(el,k,h){
   const b=book,id=key(b,h);el.setAttribute('aria-live','off');
   if('gxv'.includes(k)){if(k!=='g')ls.set('kind',k);el.job=k+id;el.innerHTML='<p class="note">يُفتح…</p>';ency(el,k,h,k+id).catch(()=>el.job===k+id&&fail(el))}
+  else if(k==='h')el.innerHTML=`<div class="sh"><h3>الحاشية</h3><div class="tx"><ol>${h.hx.map((t,i)=>`<li data-i="${ar(i+1)}">${esc(show(t))}</li>`).join('')}</ol></div></div>`;
   else if(k==='l')el.innerHTML=links(b,h);
   else if(k==='n'){el.innerHTML='<div class="sh"><textarea aria-label="فائدتي على الحديث" placeholder="اكتب فائدتك على هذا الحديث"></textarea><div class="row"><button class="main">حفظ الفائدة</button></div></div>';
     const x=el.querySelector('textarea');x.value=ls.get('draft-'+id,'')||saved[id]?.note||'';x.oninput=()=>ls.set('draft-'+id,x.value);
@@ -173,6 +181,7 @@ const gl=i=>`<dt>${esc(show(G[i].w))}</dt><dd>${esc(show(G[i].x))}<small>${esc(G
 // الدرر السنية: سبع كلمات متتابعة من لفظ الحديث، مع حصر النتائج في البخاري أو مسلم
 function dorar(h){
   const t=words(h.t).replace(TK,'').replace(/ﷺ/g,' '), Q=[...t.matchAll(/«([^»]+)»|"([^"]+)"/g)].map(m=>m[1]||m[2]).sort((a,b)=>b.length-a.length);
+  if(h.v){let i=0;for(const[l,k]of h.v){if(k===1)Q.push(h.t.slice(i,i+l).replace(TK,''));i+=l}Q.sort((a,b)=>b.length-a.length)}
   let s=Q[0]&&Q[0].split(/\s+/).length>3?Q[0]:t.replace(/^[\s\S]*?(سمعت رسول الله|قال رسول الله|أن رسول الله|أن النبي|قال النبي|قال:|قالت:)/,'');
   const w=s.replace(/﴿[^﴾]*﴾/g,' ').replace(/[^\u0621-\u064a\s]/g,' ').trim().split(/\s+/).slice(0,7).join(' ');
   return 'https://dorar.net/hadith/search?q='+encodeURIComponent(w)+(h.b?'&m%5B%5D=256':h.m?'&m%5B%5D=261':'')}
@@ -207,7 +216,7 @@ document.addEventListener('click',ev=>{
   const inPanel=t.closest('#panel');if(!a&&!inPanel)return;
   const h=inPanel?cur:H.find(x=>x.n==a.dataset.n);if(!h)return;
   if('save'in s){const on=!saved[key(book,h)]?.fav;save(key(book,h),{fav:on});return toast(on?'حُفظ في دفتري':'أُزيل من المحفوظات')}
-  if('copy'in s)return copy(h.t+`\n[${BOOK[book][4]}، رقم ${ar(h.n)}]`);
+  if('copy'in s)return copy(h.t.replace(/⁽.⁾/g,'')+`\n[${BOOK[book][4]}${h.o?'، '+part(book,h.c):''}، رقم ${no(h)}]`);
   const k=s.sh;if(!k)return;
   if(wide())return pickHadith(h,k);
   const slot=a.querySelector('.slot'),was=t.getAttribute('aria-expanded')==='true';
@@ -215,12 +224,14 @@ document.addEventListener('click',ev=>{
   t.setAttribute('aria-expanded',true);fill(slot,k,h)});
 document.addEventListener('keydown',e=>{
   if(e.key==='Enter'&&e.target.classList?.contains('gw'))return e.target.click();
-  if(e.target.id==='num'&&e.key==='Enter'){const n=+en(e.target.value);if(n)read(book,null,n);return}
+  if(e.target.id==='num'&&e.key==='Enter'){goNum(e.target.value);return}
   if(/INPUT|TEXTAREA/.test(e.target.tagName)||dlg.open||e.ctrlKey||e.altKey||e.metaKey||!wide())return;
   // السهم الأيسر: الحديث التالي، والأيمن: السابق
   if(e.key==='ArrowLeft')step(1);else if(e.key==='ArrowRight')step(-1)});
 view.addEventListener('input',e=>{if(e.target.id==='num')e.target.value=ar(en(e.target.value).replace(/\D/g,''))});
-view.addEventListener('change',e=>{if(e.target.id==='num'){const n=+en(e.target.value);if(n)read(book,null,n)}});
+view.addEventListener('change',e=>{if(e.target.id==='num')goNum(e.target.value)});
+// الرقم المكتوب يُطلب في القسم المفتوح إن كان للكتاب أقسام
+function goNum(v){const n=+en(v);if(!n)return;const R=data[book],p=part(book,ch);if(!R?.[0].o)return read(book,null,n);const A=R.filter(h=>part(book,h.c)===p);read(book,null,(A.find(h=>h.o>=n)||A.at(-1)).n)}
 dlg.onclick=e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()};
 
 // موضع القراءة، والسهم يظهر عند الصعود فقط حتى لا يغطي النص
@@ -340,8 +351,8 @@ function account(){
   if(!dlg.open)dlg.showModal();dlg.scrollTop=0;paint()}
 
 // ---------- البحث
-const hitRow=(b,h,ws)=>{const tk=h.t.replace(/\n/g,' ').split(' '),on=tk.map(w=>norm(w)).map(w=>w&&ws.some(x=>w.includes(x))),at=Math.max(0,on.indexOf(true)-8);
-  return `<button class="hit" data-go="${b}-${h.n}"><small>${BOOK[b].find?BOOK[b][0]+' '+BOOK[b][1]:BOOK[b][0]} ${ar(h.n)}، ${esc(show(toc[b][h.c]))}</small><span>${at?'… ':''}${tk.slice(at,at+34).map((w,i)=>on[at+i]?`<mark>${esc(show(w))}</mark>`:esc(show(w))).join(' ')}${at+34<tk.length?' …':''}</span></button>`};
+const hitRow=(b,h,ws)=>{const tk=h.t.replace(/⁽.⁾/g,'').replace(/\n/g,' ').split(' '),on=tk.map(w=>norm(w)).map(w=>w&&ws.some(x=>w.includes(x))),at=Math.max(0,on.indexOf(true)-8);
+  return `<button class="hit" data-go="${b}-${h.n}"><small>${BOOK[b].find?BOOK[b][0]+' '+BOOK[b][1]:BOOK[b][0]} ${no(h)}، ${esc(chap(b,h.c))}</small><span>${at?'… ':''}${tk.slice(at,at+34).map((w,i)=>on[at+i]?`<mark>${esc(show(w))}</mark>`:esc(show(w))).join(' ')}${at+34<tk.length?' …':''}</span></button>`};
 let sq=0;
 function search(){
   chrome('search');io?.disconnect();let sc=ls.get('scope','all');if(!BOOK[sc])sc='all';
@@ -349,7 +360,7 @@ function search(){
   const q=$('#q');q.value=ls.get('q','');q.focus({preventScroll:true});if(q.value)q.select();
   const run=async()=>{const my=++sq,Q=norm(q.value),res=$('#res');ls.set('q',q.value);if(Q.length<2){res.innerHTML='<p class="note">التشكيل والهمزات لا تؤثر في البحث.</p>';return}
     res.innerHTML='<p class="note">يبحث…</p>';const ws=Q.split(' '),ex=[],al=[];
-    for(const b of sc==='all'?order():[sc]){const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' ';if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
+    for(const b of sc==='all'?order():[sc]){const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' '+(h.zq?norm(h.zq)+' ':'');if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
     if(my!==sq||mode!=='search')return;const A=[...ex,...al];let n=0;
     res.innerHTML=`<p class="note">${A.length?'عدد النتائج '+ar(A.length)+(al.length&&ex.length?`، منها ${ar(ex.length)} باللفظ نفسه`:''):'لا نتائج. جرّب كلمات أقل.'}</p>`;
     const more=()=>{res.querySelector('.main')?.remove();res.insertAdjacentHTML('beforeend',A.slice(n,n+40).map(x=>hitRow(...x,ws)).join(''));n+=40;if(n<A.length){res.insertAdjacentHTML('beforeend','<button class="main" style="margin-top:14px">المزيد</button>');res.querySelector('.main').onclick=more}};more()};
