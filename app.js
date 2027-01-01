@@ -12,6 +12,11 @@ const words=t=>t.replace(/[﵀-﵏﷾﷿]/g,c=>HON[c]||c);
 
 // الكتب: [الاسم، صاحبه، رقمه في الشاملة، الاسم المختصر]
 const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري'],j:['الجمع بين الصحيحين','للحميدي',5567,'الجمع','الجمع بين الصحيحين للحميدي']};
+// ترتيب الكتب في الأعلى. والكتاب الخاص يحمل ترتيبه ولونه وما يُغني عنه داخل ملفه
+const RANK={b:12,m:20,j:50}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||(b==='j'?'الجمع بينهما':BOOK[b][0]);
+let mine={}; // كتبي الخاصة المحفوظة على هذا الجهاز: المعرّف ← رأس الملف
+const under=()=>{const r=new Set(Object.values(mine).flatMap(x=>x.replaces||[]));return Object.keys(BOOK).filter(b=>r.has(b)&&!mine[b])};
+const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
 // الشروح: [الزر، الكتاب وصاحبه، عدد الأحاديث في الملف، رقمه في الشاملة، الصحيح، الملف]
 const SH={f:['فتح الباري','فتح الباري لابن حجر العسقلاني (ت ٨٥٢هـ)',250,1673,'البخاري','f'],w:['التوشيح','التوشيح للسيوطي (ت ٩١١هـ)',2000,18176,'البخاري','w'],k:['شرح النووي','المنهاج للنووي (ت ٦٧٦هـ)',400,1711,'مسلم','n'],d:['الديباج','الديباج للسيوطي (ت ٩١١هـ)',1600,1712,'مسلم','d']};
 const ORDER=['f','w','k','d'];
@@ -24,12 +29,17 @@ async function unzip(r){
   if('DecompressionStream'in window)return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).json();
   if(!window.fflate)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='fflate.js';s.onload=ok;s.onerror=no;document.head.append(s)});
   return JSON.parse(new TextDecoder().decode(fflate.gunzipSync(new Uint8Array(await r.arrayBuffer()))))}
+// مخزن الكتب الخاصة على الجهاز: لا يمر بالملفات العامة ولا بملف العمل دون إنترنت
+const my={db:null,open(){return my.db??=new Promise((ok,no)=>{const q=indexedDB.open('sahihan-my',1);q.onupgradeneeded=()=>{q.result.createObjectStore('books');q.result.createObjectStore('files')};q.onsuccess=()=>ok(q.result);q.onerror=()=>{my.db=null;no(q.error)}})},
+  async tx(s,m,fn){const d=await my.open();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=fn(t);t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})},
+  get:(s,k)=>my.tx(s,'readonly',t=>t.objectStore(s).get(k)),all:()=>my.tx('books','readonly',t=>t.objectStore('books').getAll()),
+  wipe:id=>my.tx(['books','files'],'readwrite',t=>{const f=t.objectStore('files');if(id){t.objectStore('books').delete(id);f.delete(IDBKeyRange.bound(id+'/',id+'/\uffff'))}else{t.objectStore('books').clear();f.clear()}})};
 const cache={}; const url=(f,L)=>`data/${f}.json.gz?v=${L[f][0]}`;
-const load=f=>cache[f]??=list().then(L=>fetch(url(f,L))).then(r=>{if(!r.ok)throw r.status;return unzip(r)}).catch(e=>{delete cache[f];throw e});
+const load=f=>cache[f]??=(f[0]==='~'?my.get('files',f.slice(1)).then(b=>{if(!b)throw 404;return new Response(b)}):list().then(L=>fetch(url(f,L)))).then(r=>{if(!r.ok)throw r.status;return unzip(r)}).catch(e=>{delete cache[f];throw e});
 
 let book=ls.get('book','b'), ch=0, toc, data={}, G, saved=ls.get('saved',{}), mode='read', io, cur=null, H=[], lo=0, hi=0, fresh=null;
 const set=Object.assign({font:'amiri',fs:24,fs2:21,tk:true,ink:'',say:'',theme:'auto',side:true},ls.get('set',{}));
-if(!BOOK[book])book='b';
+const want=book;if(!BOOK[book])book='b';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2000)};
 const show=t=>set.tk?t:t.replace(TK,'');
 const wideQ=matchMedia('(min-width:1100px),(min-width:1000px) and (orientation:landscape)'), wide=()=>wideQ.matches;
@@ -68,6 +78,9 @@ function word(s,heads){
   for(const[g,hw]of heads)for(let a=0;a+hw.length<=ix.length;a++)if(hw.every((w,k)=>[...forms(w)].some(x=>ix[a+k][1].has(x)))&&!ix.slice(a,a+hw.length).some(x=>x[2])){ix.slice(a,a+hw.length).forEach(x=>x[2]=1);open[ix[a][0]]=g;close[ix[a+hw.length-1][0]]=1;break}
   return tk.map((w,i)=>(i in open?`<span class="gw" role="button" tabindex="0" data-g="${open[i]}">`:'')+esc(w)+(i in close?'</span>':'')).join('')}
 const key=(b,h)=>b+'-'+h.n;
+// مقطع الصوت من ملف الكتاب الخاص: [من حديث، إلى حديث، الرابط]
+const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
+const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
 const kinds=h=>[...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...(h.g?.length?[['g',`الغريب (${ar(h.g.length)})`]]:[]),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
@@ -75,14 +88,14 @@ const noteBtn=s=>`<button data-sh="n" aria-expanded="false" class="${s.note?'on'
 function card(b,h,prev){
   const s=saved[key(b,h)]||{};
   const ref=[h.b&&'البخاري '+h.b.map(ar).join('، '),h.m&&'مسلم '+ar(h.m)].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${ar(h.n)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">باب: ${esc(show(h.bab))}</p>`:''}<div class="matn">${matn(h)}</div><div class="acts">${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
+  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${ar(h.n)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">باب: ${esc(show(h.bab))}</p>`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
 
 // ---------- القراءة
-async function getBook(b){if(!data[b]){const[r]=await Promise.all([load(b),G||load('g').then(x=>G=x)]);data[b]=r}return data[b]}
-function chrome(m){mode=m;body.dataset.mode=m;body.dataset.b=book;
-  $$('[data-book]').forEach(x=>x.setAttribute('aria-current',m==='read'&&x.dataset.book===book));
+async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;data[b]=r}return data[b]}
+function chrome(m){mode=m;body.dataset.mode=m;body.dataset.b=hue(book);
+  $$('[data-book]').forEach(x=>x.setAttribute('aria-current',m==='read'&&x.dataset.book===book));$('#others')?.setAttribute('aria-current',m==='read'&&under().includes(book));
   for(const[i,k]of[['search','search'],['gharib','gharib'],['saved','saved']])$('#go-'+i).setAttribute('aria-current',m===k);
-  $('meta[name=theme-color]').content=getComputedStyle(body).getPropertyValue('--bind').trim().startsWith('var')?'#7a1a27':{b:'#7a1a27',m:'#17456f',j:'#54275f'}[book]}
+  $('meta[name=theme-color]').content=getComputedStyle(body).getPropertyValue('--bind').trim().startsWith('var')?'#7a1a27':{b:'#7a1a27',m:'#17456f',j:'#54275f'}[hue(book)]}
 const chapList=()=>toc[book].map((t,i)=>`<button class="chap" data-ch="${i}" aria-current="${i===ch}">${esc(show(t))}</button>`).join('');
 const rows=(a,z)=>H.slice(a,z).map((h,k)=>card(book,h,H[a+k-1]?.bab)).join('');
 function addDown(){if(hi>=H.length)return;const z=Math.min(H.length,hi+12);$('#list').insertAdjacentHTML('beforeend',rows(hi,z));hi=z;if(hi>=H.length){io?.disconnect();endOf()}}
@@ -103,12 +116,12 @@ async function read(b,c,n){
 
 // ---------- لوحة الشرح (اللابتوب والآيباد بالعرض)
 function pickHadith(h,k){
-  cur=h;ls.set('at-'+book,h.n);
+  cur=h;setAt(book,h.n);
   $$('article[aria-current]').forEach(x=>x.removeAttribute('aria-current'));$(`#${book}-${h.n}`)?.setAttribute('aria-current','true');
   if(!wide()||mode!=='read')return;
   const K=kinds(h).map(x=>x[0]);const last=ls.get('kind','f');
   k=k||(K.includes(last)?last:K[0]);
-  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${ar(h.n)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${chips(h,k)}<button data-sh="n" aria-expanded="${k==='n'}" class="${saved[key(book,h)]?.note?'on':''}">${saved[key(book,h)]?.note?'فائدتي':'فائدة'}</button></div></div><div class="slot"></div>`;
+  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${ar(h.n)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${listen(book,h)}${chips(h,k)}<button data-sh="n" aria-expanded="${k==='n'}" class="${saved[key(book,h)]?.note?'on':''}">${saved[key(book,h)]?.note?'فائدتي':'فائدة'}</button></div></div><div class="slot"></div>`;
   panel.scrollTop=0;fill(panel.querySelector('.slot'),k,h)}
 function step(d){
   if(mode!=='read'||!cur)return;const i=H.indexOf(cur)+d;
@@ -156,12 +169,12 @@ function dorar(h){
   return 'https://dorar.net/hadith/search?q='+encodeURIComponent(w)+(h.b?'&m%5B%5D=256':h.m?'&m%5B%5D=261':'')}
 function links(b,h){
   const A=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`, B=(id,p)=>`https://shamela.ws/book/${id}/${p}`;
-  return `<div class="sh links">${h.q?A(B(9794,h.q),'منار القاري: شرح هذا الحديث'):''}${A(dorar(h),'الدرر السنية: هذا الحديث')}${A(B(BOOK[b][2],h.p),'صفحة الحديث في المكتبة الشاملة')}</div>`}
+  return `<div class="sh links">${h.q?A(B(9794,h.q),'منار القاري: شرح هذا الحديث'):''}${A(dorar(h),'الدرر السنية: هذا الحديث')}${BOOK[b][2]&&h.p?A(B(BOOK[b][2],h.p),'صفحة الحديث في المكتبة الشاملة'):''}</div>`}
 const copy=t=>navigator.clipboard.writeText(words(t)).then(()=>toast('نُسخ'),()=>toast('تعذّر النسخ'));
 
 // ---------- دفتري
 function save(id,p){
-  const o={...(saved[id]||{}),...p,at:Date.now()}, keep=o.fav||o.note;if(keep)saved[id]=o;else delete saved[id];ls.set('saved',saved);navigator.storage?.persist?.().catch?.(()=>{});
+  const o={...(saved[id]||{}),...p,at:Math.max(Date.now(),(saved[id]?.at||gone[id]||0)+1)}, keep=o.fav||o.note;if(keep){saved[id]=o;delete gone[id]}else{delete saved[id];gone[id]=o.at}ls.set('saved',saved);ls.set('gone',gone);touch('s:'+id);navigator.storage?.persist?.().catch?.(()=>{});
   const a=document.getElementById(id);if(a){a.classList.toggle('kept',!!keep);const f=a.querySelector('[data-save]');f.textContent=o.fav?'محفوظ':'حفظ';f.classList.toggle('on',!!o.fav);f.setAttribute('aria-pressed',!!o.fav)}
   const N=a?[a]:[];if(cur&&key(book,cur)===id)N.push(panel);N.forEach(x=>{const n=x.querySelector('[data-sh=n]');if(n){n.textContent=o.note?'فائدتي':'فائدة';n.classList.toggle('on',!!o.note)}})}
 
@@ -173,9 +186,11 @@ document.addEventListener('click',ev=>{
   if(s.z){const[k,d]=s.z.split(',');return size(k,set[k]+ +d)}
   if(s.step)return step(+s.step);
   if(s.ch){if(dlg.open)dlg.close();return read(book,+s.ch)}
-  if(s.book){if(location.hash==='#'+s.book)return read(s.book);location.hash=s.book;return}
+  if(s.book){if(dlg.open)dlg.close();if(location.hash==='#'+s.book)return read(s.book);location.hash=s.book;return}
   if(s.go){const u='#'+s.go;return location.hash===u?route():location.hash=u}
   if(t.id==='before')return addUp();
+  if(t.id==='others'){dlg.className='';dlg.innerHTML=`<h2>كتب أخرى</h2>${under().map(b=>`<button class="chap" data-book="${b}" aria-current="${b===book&&mode==='read'}">${BOOK[b][0]} ${BOOK[b][1]}</button>`).join('')}`;return dlg.showModal()}
+  if('acc'in s)return account();
   // على الشاشة الواسعة تظهر قائمة الأبواب بجانب الحديث أو تُطوى، وفي غيرها تُفتح نافذة
   if(t.id==='pick'){if(innerWidth>=1340){set.side=!set.side;return applySet()}
     dlg.className='';dlg.innerHTML=`<h2>${BOOK[book][0]}</h2>${chapList()}`;dlg.showModal();const c=dlg.querySelector('[aria-current=true]');if(c)dlg.scrollTop=c.offsetTop-dlg.clientHeight/2;return}
@@ -203,22 +218,129 @@ dlg.onclick=e=>{if(e.target===dlg||e.target.closest('[data-x]'))dlg.close()};
 let goingUp=false,py=0;
 function track(){
   $('#up').hidden=scrollY<700||!goingUp;
-  if(mode!=='read'||wide())return;const a=$$('article').find(x=>x.getBoundingClientRect().bottom>160);if(a)ls.set('at-'+book,+a.dataset.n)}
+  if(mode!=='read'||wide())return;const a=$$('article').find(x=>x.getBoundingClientRect().bottom>160);if(a)setAt(book,+a.dataset.n)}
 addEventListener('scroll',()=>{clearTimeout(track.t);track.t=setTimeout(track,150)},{passive:true});
 $('#up').onclick=()=>scrollTo(0,0);
 wideQ.addEventListener('change',()=>{if(mode==='read'&&data[book]){const n=ls.get('at-'+book,null);if(wide())$$('article .slot').forEach(x=>x.innerHTML='');else panel.innerHTML='';read(book,null,n)}});
 
+// ---------- الحساب والمزامنة وكتبي الخاصة
+// الجداول: hadith_sync وhadith_books وhadith_parts، ولا يقرؤها إلا صاحب الحساب (المنع من الخادم). ولا علاقة لها بجلسة التطبيق الآخر على العنوان نفسه
+const API='https://omriwhzsihyoceqomeqn.supabase.co', KEY='sb_publishable_2VMvI2S7o_o6NZmbD2jFzA_68TQR5eQ';
+let sess=ls.get('sess',null), gone=ls.get('gone',{}), dirty=ls.get('dirty',{}), busy=null, again=false, state='', prog='';
+const touch=k=>{dirty[k]=1;ls.set('dirty',dirty);if(sess){clearTimeout(touch.t);touch.t=setTimeout(sync,1500)}};
+// موضع القراءة لا يُؤرَّخ إلا إذا تغيّر، حتى لا يغلب فتحُ الكتاب موضعًا أحدث من جهاز آخر
+function setAt(b,n){const o=ls.get('at-'+b,null);if(o===n)return;ls.set('at-'+b,n);if(o===null&&n===data[b]?.[0]?.n)return;ls.set('ats-'+b,Math.max(Date.now(),ls.get('ats-'+b,0)+1));touch('p:'+b)}
+function keepSess(j,email){sess=j&&{at:j.access_token,rt:j.refresh_token,exp:Date.now()+((j.expires_in||3600)-90)*1000,email:email||sess?.email||''};ls.set('sess',sess)}
+async function auth(grant,body,email){
+  const r=await fetch(`${API}/auth/v1/token?grant_type=${grant}`,{method:'POST',headers:{apikey:KEY,'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.access_token){if(grant==='refresh_token'&&r.status<500&&r.status!==429){keepSess(null);throw Error('انتهت الجلسة. ادخل من جديد.')}throw Error(r.status===400?'البريد أو كلمة السر غير صحيحة.':'تعذّر الدخول الآن. أعد المحاولة.')}
+  keepSess(j,email)}
+const refresh=()=>{const go=()=>{sess=ls.get('sess',sess);return sess&&Date.now()>sess.exp?auth('refresh_token',{refresh_token:sess.rt}):0};return navigator.locks?navigator.locks.request('sahihan-auth',go):go()};
+async function api(path,o={}){
+  if(!sess)throw Error('');if(Date.now()>sess.exp)await refresh();if(!sess)throw Error('');
+  const r=await fetch(`${API}/rest/v1/${path}`,{...o,headers:{apikey:KEY,Authorization:'Bearer '+sess.at,'Content-Type':'application/json',...o.headers}});
+  if(!r.ok)throw Error(r.status===403||r.status===401?'هذا الحساب لا يملك صلاحية هنا.':'تعذّرت المزامنة. ستُعاد وحدها.');
+  return r.status===204||o.method&&o.method!=='GET'?null:r.json()}
+const up=(t,on,rows)=>api(`${t}?on_conflict=${on}`,{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+
+// يُضم ما على الجهاز إلى ما في الحساب: الأحدث يغلب، والفائدتان المختلفتان تُحفظان معًا
+function merge(r,first){
+  const t=r.k[0],id=r.k.slice(2),ts=+r.ts,mineToo=dirty[r.k];
+  if(t==='p'){const l=ls.get('ats-'+id,0);if((first||ts>l)&&ls.get('at-'+id,null)!==r.data.n){ls.set('at-'+id,r.data.n);ls.set('ats-'+id,ts);delete dirty[r.k];return 'p'+id}if(first||ts>=l){ls.set('ats-'+id,ts);delete dirty[r.k]}return}
+  if(t!=='s')return;
+  const s=saved[id],l=s?.at||gone[id]||0;
+  if(s&&mineToo&&!r.del&&l!==ts){const a=s.note||'',b=r.data.note||'',note=!a||b.includes(a)?b:!b||a.includes(b)?a:ts>l?b+'\n\n'+a:a+'\n\n'+b;
+    saved[id]={...(note&&{note}),...((s.fav||r.data.fav)&&{fav:true}),at:Math.max(l,ts)+1};return 's'}
+  if(first&&!s&&gone[id]&&!r.del&&ts<l)return;
+  if(ts<=l)return; if(r.del){if(s&&mineToo&&first)return saved[id].at=ts+1,'s';delete saved[id];gone[id]=ts}else{saved[id]={...r.data,at:ts};delete gone[id]}
+  delete dirty[r.k];return 's'}
+const row=k=>{const t=k[0],id=k.slice(2);if(t==='p'){const n=ls.get('at-'+id,null);return n===null?null:{k,ts:ls.get('ats-'+id,0)||1,del:false,data:{n}}}
+  const s=saved[id];return s?{k,ts:s.at||1,del:false,data:{...(s.fav&&{fav:true}),...(s.note&&{note:s.note})}}:{k,ts:gone[id]||1,del:true,data:{}}};
+function sync(){if(!sess||!navigator.onLine)return Promise.resolve();if(busy){again=true;return busy}
+  state='تُزامَن الآن…';paint();
+  return busy=(async()=>{
+    let rev=ls.get('rev',-1);const first=rev<0,hit=new Set();
+    if(first){for(const id in saved)dirty['s:'+id]=1;for(const id in gone)dirty['s:'+id]=1;for(const b in BOOK)if(ls.get('ats-'+b,0))dirty['p:'+b]=1}
+    for(;;){const R=await api(`hadith_sync?select=k,ts,del,data,rev&rev=gt.${Math.max(rev,0)}&order=rev.asc&limit=500`);for(const r of R){const c=merge(r,first);if(c)hit.add(c);rev=Math.max(rev,+r.rev)}if(R.length<500)break}
+    ls.set('saved',saved);ls.set('gone',gone);ls.set('dirty',dirty);
+    const S=Object.keys(dirty).map(row).filter(Boolean);
+    for(let i=0;i<S.length;i+=200){const q=S.slice(i,i+200);await up('hadith_sync','uid,k',q);for(const x of q)if(row(x.k)?.ts===x.ts)delete dirty[x.k];ls.set('dirty',dirty)}
+    ls.set('rev',Math.max(rev,0));
+    if(hit.size)redraw(hit);
+    await books();state='كل شيء متزامن.'})()
+  .catch(e=>{state=e instanceof TypeError?'لا اتصال. ستُعاد المزامنة وحدها.':e.message||''}).finally(()=>{busy=null;prog='';paint();if(again){again=false;sync()}})}
+function redraw(hit){
+  if(mode==='saved')return notebook();if(mode!=='read')return;
+  if(hit.has('p'+book)&&scrollY<40&&Date.now()-born<15000)return read(book); // موضع أحدث من جهاز آخر عند فتح التطبيق
+  for(const a of $$('article')){const s=saved[a.id]||{},f=a.querySelector('[data-save]'),n=a.querySelector('[data-sh=n]');a.classList.toggle('kept',!!(s.fav||s.note));f.textContent=s.fav?'محفوظ':'حفظ';f.classList.toggle('on',!!s.fav);f.setAttribute('aria-pressed',!!s.fav);n.textContent=s.note?'فائدتي':'فائدة';n.classList.toggle('on',!!s.note)}}
+const born=Date.now();
+addEventListener('online',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();else if(Object.keys(dirty).length)sync()});
+
+// ملف الكتاب الخاص: ٤ أحرف SHN1، ثم طول الرأس (٤ بايت)، ثم الرأس JSON، ثم أجزاء مضغوطة يحدد الرأس مواضعها
+function unpack(buf){const v=new DataView(buf),u=new Uint8Array(buf);if(String.fromCharCode(...u.slice(0,4))!=='SHN1')throw Error('هذا ليس ملف كتاب من ملفات التطبيق.');
+  const n=v.getUint32(4,true),h=JSON.parse(new TextDecoder().decode(u.slice(8,8+n))),F={};if(!/^[a-z][a-z0-9]{0,20}$/.test(h.id)||BOOK[h.id]&&!mine[h.id])throw Error('ملف الكتاب غير صالح.');
+  for(const[k,[o,l]]of Object.entries(h.files||{})){if(8+n+o+l>u.length)throw Error('الملف ناقص. نزّله مرة أخرى.');F[k]=u.slice(8+n+o,8+n+o+l)}return[h,F]}
+async function keepBook(buf,sent){const[h,F]=unpack(buf);
+  await my.tx(['books','files'],'readwrite',t=>{const f=t.objectStore('files');f.delete(IDBKeyRange.bound(h.id+'/',h.id+'/\uffff'));for(const k in F)f.put(F[k],h.id+'/'+k);if(!sent)f.put(new Uint8Array(buf),h.id+'/@raw');t.objectStore('books').put({...h,files:Object.keys(F),size:buf.byteLength,sent},h.id)});
+  delete data[h.id];for(const k in cache)if(k.startsWith(`~${h.id}/`))delete cache[k];navigator.storage?.persist?.().catch?.(()=>{});await shelf();return h}
+// يضع الكتب الخاصة المحفوظة على الجهاز في مواضعها
+async function shelf(){
+  const A=await my.all();for(const b in mine)if(!A.some(x=>x.id===b)){delete BOOK[b];delete RANK[b];delete data[b]}mine={};
+  for(const h of A){mine[h.id]=h;if(h.type==='book'){BOOK[h.id]=Object.assign([h.name,h.by,null,h.short,h.cite],{c:h.hue,tab:h.tab,find:h.find||h.short});RANK[h.id]=h.rank}}
+  // ملف روابط الصوت يُضاف وحده دون إعادة رفع الكتاب
+  for(const h of A)if(h.type==='links'&&mine[h.for])mine[h.for].audio=h.audio}
+function restock(){if(!BOOK[book])book='b';drawTabs();if(mode==='read')read(book);else route()}
+const b64=u=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.result.slice(r.result.indexOf(',')+1));r.onerror=no;r.readAsDataURL(new Blob([u]))});
+const PART=1200000;
+async function books(){
+  let change=false;
+  for(const h of await my.all()){if(h.sent)continue; // ما لم يكتمل رفعه يُستأنف
+    const raw=await my.get('files',h.id+'/@raw');if(!raw)continue;const n=Math.ceil(raw.length/PART),q=`book=eq.${h.id}&ver=eq.${encodeURIComponent(h.ver)}`;
+    const have=new Set((await api(`hadith_parts?select=n&${q}`)).map(x=>x.n));
+    for(let i=0;i<n;i++)if(!have.has(i)){prog=`يُرفع «${h.title}»: ${ar(Math.round(i/n*100))}٪`;paint();await up('hadith_parts','uid,book,ver,n',[{book:h.id,ver:h.ver,n:i,data:await b64(raw.slice(i*PART,(i+1)*PART))}])}
+    await up('hadith_books','uid,book',[{book:h.id,ver:h.ver,parts:n,size:raw.length,name:h.title,updated_at:new Date().toISOString()}]);
+    await api(`hadith_parts?book=eq.${h.id}&ver=neq.${encodeURIComponent(h.ver)}`,{method:'DELETE'});
+    await my.tx(['books','files'],'readwrite',t=>{t.objectStore('files').delete(h.id+'/@raw');t.objectStore('books').put({...h,sent:true},h.id)})}
+  const R=await api('hadith_books?select=book,ver,parts,size,name'),L=await my.all();
+  for(const r of R){if(L.find(x=>x.id===r.book)?.ver===r.ver)continue;
+    const P=[];for(let i=0;i<r.parts;i++){prog=`يُحمَّل «${r.name}»: ${ar(Math.round(i/r.parts*100))}٪`;paint();
+      const d=(await api(`hadith_parts?select=data&book=eq.${r.book}&ver=eq.${encodeURIComponent(r.ver)}&n=eq.${i}`))[0];if(!d)throw Error('نسخة الكتاب في الحساب غير مكتملة.');P.push(Uint8Array.from(atob(d.data),c=>c.charCodeAt(0)))}
+    if(!sess)return;await keepBook(await new Blob(P).arrayBuffer(),true);change=true}
+  for(const x of L)if(x.sent&&!R.some(r=>r.book===x.id)){await my.wipe(x.id);change=true}
+  if(change){await shelf();restock()}}
+async function addBooks(list){for(const f of list){try{const h=await keepBook(await f.arrayBuffer(),false);toast(`أُضيف «${h.title}»`)}catch(e){prog='';state=e.message||'تعذّرت قراءة الملف.';paint();return}}restock();account();sync()}
+async function logout(force){
+  await sync();if(Object.keys(dirty).length&&!force){state='بعض ما حفظته لم يصل إلى حسابك بعد. اتصل بالإنترنت ثم أعد الخروج.';return paint()}
+  const t=sess?.at;keepSess(null);if(t)fetch(`${API}/auth/v1/logout?scope=local`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t}}).catch(()=>{});
+  for(const b in mine){for(const k of Object.keys(saved))if(k.startsWith(b+'-'))delete saved[k];for(const k of Object.keys(gone))if(k.startsWith(b+'-'))delete gone[k];for(const k of['at-','ats-'])localStorage.removeItem('sahihan-'+k+b)}
+  for(const k of Object.keys(localStorage))if(/^sahihan-draft-/.test(k)&&mine[k.slice(14).split('-')[0]])localStorage.removeItem(k);
+  ls.set('saved',saved);ls.set('gone',gone);dirty={};ls.set('dirty',dirty);localStorage.removeItem('sahihan-rev');
+  await my.wipe();for(const k in cache)if(k[0]==='~')delete cache[k];await shelf();state='';restock();dlg.close();toast('خرجت من حسابك، ومُسحت كتبك الخاصة من هذا الجهاز')}
+function paint(){const e=$('#accs');if(e)e.textContent=prog||state;const l=$('#accb');if(l)l.innerHTML=Object.values(mine).filter(h=>h.type==='book'||h.type==='sharh').map(h=>`<div class="mb"><span>${esc(h.title)}${h.sent?'':' <small>(يُرفع)</small>'}</span><button class="quiet" data-rm="${h.id}">حذف</button></div>`).join('')||'<p class="note" style="padding:6px 0">لا كتب خاصة في حسابك بعد.</p>'}
+function account(){
+  dlg.className='';
+  if(!sess){dlg.innerHTML=`<h2>الدخول والمزامنة</h2><p class="src">يتزامن دفترك وموضع قراءتك بين أجهزتك. وما حفظته هنا قبل الدخول يُضم إلى حسابك.</p><form><label class="fld">البريد<input name="e" type="email" autocomplete="username" dir="ltr" required></label><label class="fld">كلمة السر<input name="p" type="password" autocomplete="current-password" dir="ltr" required></label><p class="src" id="accs" role="alert"></p><div class="row"><button class="main">دخول</button><button type="button" class="quiet" data-x>إغلاق</button></div></form>`;
+    const f=dlg.querySelector('form');f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector('.main');b.disabled=true;state='';$('#accs').textContent='يُفتح حسابك…';
+      try{await auth('password',{email:f.e.value.trim(),password:f.p.value},f.e.value.trim());localStorage.removeItem('sahihan-rev');account();sync()}catch(x){$('#accs').textContent=x instanceof TypeError?'لا اتصال بالإنترنت.':x.message;b.disabled=false}}}
+  else{dlg.innerHTML=`<h2>حسابي</h2><p class="src" dir="ltr" style="text-align:right;margin:0">${esc(sess.email)}</p><p class="src" id="accs" role="status"></p>
+   <div class="set" style="border-top:1px solid var(--line)"><p>كتبي الخاصة</p><div id="accb"></div><div class="row"><label class="main up">إضافة كتاب<input type="file" multiple></label></div><p class="src" style="margin:8px 0 0">لا يراها غيرك. ترفعها مرة واحدة فتصل إلى كل أجهزتك، وتعمل دون إنترنت.</p></div>
+   <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" id="accn">مزامنة الآن</button><button class="quiet" id="acco">خروج</button></div>`;
+    dlg.querySelector('input').onchange=e=>addBooks([...e.target.files]);$('#accn').onclick=()=>sync();$('#acco').onclick=()=>logout();
+    $('#accb').onclick=async e=>{const b=e.target.closest('[data-rm]');if(!b)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='حذف من كل الأجهزة؟';return}
+      const id=b.dataset.rm;b.disabled=true;try{for(const x of[id,...Object.values(mine).filter(h=>h.for===id).map(h=>h.id)]){await api(`hadith_books?book=eq.${x}`,{method:'DELETE'});await api(`hadith_parts?book=eq.${x}`,{method:'DELETE'});await my.wipe(x)}await shelf();restock();paint();toast('حُذف الكتاب')}catch{state='يلزم الاتصال بالإنترنت لحذف الكتاب.';paint()}}}
+  if(!dlg.open)dlg.showModal();dlg.scrollTop=0;paint()}
+
 // ---------- البحث
 const hitRow=(b,h,ws)=>{const tk=h.t.replace(/\n/g,' ').split(' '),on=tk.map(w=>norm(w)).map(w=>w&&ws.some(x=>w.includes(x))),at=Math.max(0,on.indexOf(true)-8);
-  return `<button class="hit" data-go="${b}-${h.n}"><small>${BOOK[b][0]} ${ar(h.n)}، ${esc(show(toc[b][h.c]))}</small><span>${at?'… ':''}${tk.slice(at,at+34).map((w,i)=>on[at+i]?`<mark>${esc(show(w))}</mark>`:esc(show(w))).join(' ')}${at+34<tk.length?' …':''}</span></button>`};
+  return `<button class="hit" data-go="${b}-${h.n}"><small>${BOOK[b].find?BOOK[b][0]+' '+BOOK[b][1]:BOOK[b][0]} ${ar(h.n)}، ${esc(show(toc[b][h.c]))}</small><span>${at?'… ':''}${tk.slice(at,at+34).map((w,i)=>on[at+i]?`<mark>${esc(show(w))}</mark>`:esc(show(w))).join(' ')}${at+34<tk.length?' …':''}</span></button>`};
 let sq=0;
 function search(){
-  chrome('search');io?.disconnect();let sc=ls.get('scope','all');
-  view.innerHTML=`<div class="find"><input id="q" type="search" enterkeyhint="search" placeholder="كلمة أو جملة من الحديث" aria-label="بحث"></div><div class="seg">${[['all','الكل'],...Object.keys(BOOK).map(b=>[b,BOOK[b][3]])].map(x=>`<button data-sc="${x[0]}" aria-pressed="${x[0]===sc}">${x[1]}</button>`).join('')}</div><div id="res"></div>`;
+  chrome('search');io?.disconnect();let sc=ls.get('scope','all');if(!BOOK[sc])sc='all';
+  view.innerHTML=`<div class="find"><input id="q" type="search" enterkeyhint="search" placeholder="كلمة أو جملة من الحديث" aria-label="بحث"></div><div class="seg">${[['all','الكل'],...order().map(b=>[b,BOOK[b].find||BOOK[b][3]])].map(x=>`<button data-sc="${x[0]}" aria-pressed="${x[0]===sc}">${x[1]}</button>`).join('')}</div><div id="res"></div>`;
   const q=$('#q');q.value=ls.get('q','');q.focus({preventScroll:true});if(q.value)q.select();
   const run=async()=>{const my=++sq,Q=norm(q.value),res=$('#res');ls.set('q',q.value);if(Q.length<2){res.innerHTML='<p class="note">التشكيل والهمزات لا تؤثر في البحث.</p>';return}
     res.innerHTML='<p class="note">يبحث…</p>';const ws=Q.split(' '),ex=[],al=[];
-    for(const b of sc==='all'?Object.keys(BOOK):[sc]){const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' ';if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
+    for(const b of sc==='all'?order():[sc]){const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' ';if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
     if(my!==sq||mode!=='search')return;const A=[...ex,...al];let n=0;
     res.innerHTML=`<p class="note">${A.length?'عدد النتائج '+ar(A.length)+(al.length&&ex.length?`، منها ${ar(ex.length)} باللفظ نفسه`:''):'لا نتائج. جرّب كلمات أقل.'}</p>`;
     const more=()=>{res.querySelector('.main')?.remove();res.insertAdjacentHTML('beforeend',A.slice(n,n+40).map(x=>hitRow(...x,ws)).join(''));n+=40;if(n<A.length){res.insertAdjacentHTML('beforeend','<button class="main" style="margin-top:14px">المزيد</button>');res.querySelector('.main').onclick=more}};more()};
@@ -238,8 +360,8 @@ async function gharib(){
 
 async function notebook(){
   chrome('saved');io?.disconnect();const K=Object.keys(saved).sort((a,b)=>(saved[b].at||0)-(saved[a].at||0));
-  view.innerHTML='<p class="note">يُفتح دفترك…</p>';await Promise.all([...new Set(K.map(k=>k[0]))].filter(b=>BOOK[b]).map(getBook));if(mode!=='saved')return;
-  view.innerHTML='<h2>دفتري</h2>'+(K.map(k=>{const[b,n]=k.split('-'),h=data[b]?.find(x=>x.n==n);return h?hitRow(b,h,[])+(saved[k].note?`<div class="sh" style="margin:0 0 14px"><p class="src">فائدتي</p><div class="tx">${esc(saved[k].note).replace(/\n/g,'<br>')}</div></div>`:''):''}).join('')||'<p class="note">ما تحفظه من أحاديث وما تكتبه من فوائد يجتمع هنا. اضغط «حفظ» أو «فائدة» تحت أي حديث.</p>');scrollTo(0,0)}
+  view.innerHTML='<p class="note">يُفتح دفترك…</p>';await Promise.all([...new Set(K.map(k=>k.split('-')[0]))].filter(b=>BOOK[b]).map(getBook));if(mode!=='saved')return;
+  view.innerHTML=`<div class="nbh"><h2>دفتري</h2><button class="quiet" data-acc>${sess?'حسابي':'الدخول والمزامنة'}</button></div>`+(K.map(k=>{const[b,n]=k.split('-'),h=data[b]?.find(x=>x.n==n);return h?hitRow(b,h,[])+(saved[k].note?`<div class="sh" style="margin:0 0 14px"><p class="src">فائدتي</p><div class="tx">${esc(saved[k].note).replace(/\n/g,'<br>')}</div></div>`:''):''}).join('')||'<p class="note">ما تحفظه من أحاديث وما تكتبه من فوائد يجتمع هنا. اضغط «حفظ» أو «فائدة» تحت أي حديث.</p>');scrollTo(0,0)}
 
 // ---------- العمل دون إنترنت
 const mb=n=>ar(Math.max(1,Math.round(n/1048576)));
@@ -270,6 +392,7 @@ function settings(){
   const d=()=>{const y=dlg.scrollTop;dlg.innerHTML=`<h2>الخط</h2><div class="set"><p>نوع الخط</p><div class="fonts">${FONTS.map(([k,t])=>`<button data-font="${k}" aria-pressed="${set.font===k}"><b>${t}</b><span>${show('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ')}</span></button>`).join('')}</div></div>${step('fs','حجم الحديث')}${step('fs2','حجم الشرح')}${sw('ink',INK,'لون الخط')}${sw('say',SAY,'لون ما بين علامات التنصيص')}
    <div class="set"><p>التشكيل</p><div class="three"><button data-tk="1" aria-pressed="${set.tk}">ظاهر</button><button data-tk="" aria-pressed="${!set.tk}">مخفي</button></div></div>
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
+   <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
    <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).<br>الجمع بين الصحيحين للحميدي (ت ٤٨٨هـ).</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. والغريب من كتاب الحميدي.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
@@ -291,7 +414,7 @@ const bad=()=>view.innerHTML='<p class="note">تعذّر فتح الكتاب. ت
 const Y={};let was=location.hash;
 async function route(){
   Y[was]=last;const h=location.hash;was=h;
-  const m=h.match(/^#([a-z])-(\d+)$/);
+  const m=h.match(/^#([a-z][a-z0-9]*)-(\d+)$/);
   try{
     if(h==='#search'){search();if(Y[h])setTimeout(()=>scrollTo(0,Y[h]),250)}
     else if(h==='#gharib'){await gharib();if(Y[h])scrollTo(0,Y[h])}
@@ -305,9 +428,10 @@ const open=h=>()=>{if(location.hash===h)return route();Y[h]=0;location.hash=h};
 $('#go-search').onclick=open('#search');$('#go-gharib').onclick=open('#gharib');$('#go-saved').onclick=open('#daftari');$('#go-set').onclick=settings;
 if('scrollRestoration'in history)history.scrollRestoration='manual';
 
-$('.tabs').innerHTML=Object.keys(BOOK).map(b=>`<button data-book="${b}">${b==='j'?'الجمع بينهما':BOOK[b][0]}<small>${BOOK[b][1]}</small></button>`).join('');
-applySet();body.dataset.b=book;
-load('toc').then(t=>{toc=t;return route()}).then(()=>setTimeout(offer,2500)).catch(bad);
+function drawTabs(){const u=under(),L=order().filter(b=>!u.includes(b)),el=$('.tabs');el.classList.toggle('many',L.length+!!u.length>3);
+  el.innerHTML=L.map(b=>`<button data-book="${b}"><span class="lg">${esc(tab(b))}</span><span class="sm">${esc(BOOK[b][3])}</span><small>${esc(BOOK[b][1])}</small></button>`).join('')+(u.length?'<button id="others"><span class="lg">كتب أخرى</span><span class="sm">أخرى</span><small>'+ar(u.length)+'</small></button>':'')}
+applySet();
+load('toc').then(async t=>{toc=t;await shelf().catch(()=>{});if(BOOK[want])book=want;drawTabs();body.dataset.b=hue(book);await route();setTimeout(offer,2500);sync()}).catch(bad);
 if('serviceWorker'in navigator&&/^https|localhost|127/.test(location.origin)){
   const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(()=>{});
