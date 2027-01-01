@@ -11,9 +11,12 @@ const HON={'﵀':'رحمه الله','﵁':'رضي الله عنه','﵂':'رض�
 const words=t=>t.replace(/[﵀-﵏﷾﷿]/g,c=>HON[c]||c);
 
 // الكتب: [الاسم، صاحبه، رقمه في الشاملة، الاسم المختصر]
-const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري']};
+const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري'],
+  qb:Object.assign(['اختصار البخاري','للقرطبي',127656,'البخاري','اختصار صحيح البخاري للقرطبي'],{c:'b',plain:1})};
+// اسم الكتاب في البحث، لتمييز كتابين لصحيح واحد
+for(const[b,t]of[['b','البخاري للزبيدي'],['qb','البخاري للقرطبي'],['m','مسلم للمنذري']])BOOK[b].find=t;
 // ترتيب الكتب في الأعلى. والكتاب الخاص يحمل ترتيبه ولونه وما يُغني عنه داخل ملفه
-const RANK={b:12,m:20}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||BOOK[b][0];
+const RANK={b:12,qb:14,m:30}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||BOOK[b][0];
 let mine={}; // كتبي الخاصة المحفوظة على هذا الجهاز: المعرّف ← رأس الملف
 const under=()=>{const r=new Set(Object.values(mine).flatMap(x=>x.replaces||[]));return Object.keys(BOOK).filter(b=>r.has(b)&&!mine[b])};
 const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
@@ -92,13 +95,15 @@ const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
 // e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
-const kinds=h=>[...(h.g?.length||h.y&1||h.fn?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
+const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
+// أبواب في الكتاب ليس تحتها حديث مرقم: [الباب، نصه]، تُعرض قبل الحديث التالي (bb) أو بعد آخر حديث في الكتاب (af)
+const babs=A=>(A||[]).map(([t,x])=>`${t?`<p class="bab">${esc(show(t))}</p>`:''}${x?`<div class="matn pre">${show(x).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`).join('');
 const noteBtn=s=>`<button data-sh="n" aria-expanded="false" class="${s.note?'on':''}">${s.note?'فائدتي':'فائدة'}</button>`;
 function card(b,h,prev){
   const s=saved[key(b,h)]||{};
   const ref=[h.b&&'البخاري '+h.b.map(ar).join('، '),h.m&&'مسلم '+ar(h.m)].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre"><p>${esc(show(h.pre))}</p></div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div></article>`}
+  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${babs(h.bb)}${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]||BOOK[b].plain?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre">${show(h.pre).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div>${babs(h.af)}</article>`}
 
 // ---------- القراءة
 async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;for(const h of r){const n=rajab(h);if(n)h.i=n}data[b]=r}return data[b]}
@@ -116,7 +121,7 @@ async function read(b,c,n){
   if(!data[b]){view.innerHTML='<p class="note">يُفتح الكتاب…</p>';panel.innerHTML=''}
   const R=await getBook(b);if(mode!=='read'||book!==b)return;
   if(c==null&&n==null)n=ls.get('at-'+b,null);
-  if(n!=null){const h=R.find(x=>x.n>=n)||R[R.length-1];c=h.c;n=h.n}
+  if(n!=null){const h=R.find(x=>x.n===n)||R.find(x=>x.n>=n)||R[R.length-1];c=h.c;n=h.n}
   ch=Math.min(c??0,toc[b].length-1);
   H=R.filter(h=>h.c===ch);lo=hi=n!=null?Math.max(0,H.findIndex(h=>h.n===n)):0;
   side.innerHTML=chapList();const on=side.querySelector('[aria-current=true]');if(on)side.scrollTop=on.offsetTop-side.clientHeight/3;
@@ -172,9 +177,9 @@ async function sharh(el,k,h,n,job){
   el.querySelectorAll('[data-at]').forEach(x=>x.onclick=()=>sharh(el,k,h,+x.dataset.at,job).catch(()=>fail(el)))}
 // موسوعة الأحاديث النبوية: يُعرض النص كما نُشر دون تعديل، مع المصدر ورقم الإصدار ورابط الحديث
 async function ency(el,k,h,job){
-  const d=h.y&({g:1,x:2,v:4}[k])?(await load('e'+h.e%10).catch(e=>{if(k!=='g'||!(h.g?.length||h.fn))throw e}))?.[h.e]:null;if(el.job!==job)return;
+  const d=h.y&({g:1,x:2,v:4}[k])?(await load('e'+h.e%10).catch(e=>{if(k!=='g'||!(h.g?.length||h.fn||h.gq))throw e}))?.[h.e]:null;if(el.job!==job)return;
   const from=`<p class="src enc">موسوعة الأحاديث النبوية، الإصدار ١٫٩٫٠. <a href="https://hadeethenc.com/ar/browse/hadith/${h.e}" target="_blank" rel="noopener">HadeethEnc.com</a></p>`, head=d?`<p class="src">${esc(show(d.t))}</p>`:'';
-  if(k==='g'){el.innerHTML='<div class="sh">'+(h.fn?`<dl>${h.fn.map(f=>`<dd>${esc(show(f))}</dd>`).join('')}</dl>`:'')+(d?`<dl>${d.w.map(([w,x])=>(w?`<dt>${esc(show(w))}</dt>`:'')+`<dd>${esc(show(x))}</dd>`).join('')}</dl>${from}`:'')+(h.g?.length?`<p class="src${d||h.fn?' next':''}">تفسير غريب ما في الصحيحين للحميدي (ت ٤٨٨هـ)</p><dl>${h.g.map(gl).join('')}</dl>`:'')+'</div>';return}
+  if(k==='g'){el.innerHTML='<div class="sh">'+(h.gq?`<p class="src">الغريب والتنبيهات للقرطبي (ت ٦٥٦هـ)</p><dl>${h.gq.map(f=>`<dd>${esc(show(f))}</dd>`).join('')}</dl>`:'')+(h.fn?`<dl>${h.fn.map(f=>`<dd>${esc(show(f))}</dd>`).join('')}</dl>`:'')+(d?`<dl>${d.w.map(([w,x])=>(w?`<dt>${esc(show(w))}</dt>`:'')+`<dd>${esc(show(x))}</dd>`).join('')}</dl>${from}`:'')+(h.g?.length?`<p class="src${d||h.fn||h.gq?' next':''}">تفسير غريب ما في الصحيحين للحميدي (ت ٤٨٨هـ)</p><dl>${h.g.map(gl).join('')}</dl>`:'')+'</div>';return}
   const A=k==='x'?d.x:d.b, name=k==='x'?'الشرح الميسر':'الفوائد';
   el.innerHTML=`<div class="sh"><h3>${name}</h3>${head}<div class="tx">${k==='x'?A.map(t=>`<p>${esc(show(t))}</p>`).join(''):`<ol>${A.map((t,i)=>`<li data-i="${ar(i+1)}">${esc(show(t))}</li>`).join('')}</ol>`}</div>${from}<div class="row"><button class="quiet" data-cp>نسخ ${name}</button></div></div>`;
   el.querySelector('[data-cp]').onclick=()=>copy(A.map((t,i)=>(k==='v'?ar(i+1)+'. ':'')+t).join('\n')+`\n[موسوعة الأحاديث النبوية، الإصدار ١٫٩٫٠، https://hadeethenc.com/ar/browse/hadith/${h.e}]`)}
@@ -218,7 +223,7 @@ document.addEventListener('click',ev=>{
   const inPanel=t.closest('#panel');if(!a&&!inPanel)return;
   const h=inPanel?cur:H.find(x=>x.n==a.dataset.n);if(!h)return;
   if('save'in s){const on=!saved[key(book,h)]?.fav;save(key(book,h),{fav:on});return toast(on?'حُفظ في دفتري':'أُزيل من المحفوظات')}
-  if('copy'in s)return copy(h.t.replace(/⁽.⁾/g,'')+`\n[${BOOK[book][4]}${h.o?'، '+part(book,h.c):''}، رقم ${no(h)}]`);
+  if('copy'in s)return copy(h.t.replace(/⁽.⁾/g,'')+`\n[${BOOK[book][4]}${part(book,h.c)&&'، '+part(book,h.c)}، رقم ${no(h)}]`);
   const k=s.sh;if(!k)return;
   if(wide())return pickHadith(h,k);
   const slot=a.querySelector('.slot'),was=t.getAttribute('aria-expanded')==='true';
@@ -416,7 +421,7 @@ function settings(){
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
-   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، وفتح الباري لابن رجب (من أول الإيمان إلى السهو، وفيه مواضع ناقصة في الأصل)، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
+   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>اختصار صحيح البخاري للقرطبي (ت ٦٥٦هـ)، وحركاته أُكملت من نص صحيح البخاري في الكلمة المطابقة من الحديث نفسه، وما لم يطابق تُرك كما هو.<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، وفتح الباري لابن رجب (من أول الإيمان إلى السهو، وفيه مواضع ناقصة في الأصل)، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
    dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
