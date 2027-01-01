@@ -11,9 +11,9 @@ const HON={'﵀':'رحمه الله','﵁':'رضي الله عنه','﵂':'رض�
 const words=t=>t.replace(/[﵀-﵏﷾﷿]/g,c=>HON[c]||c);
 
 // الكتب: [الاسم، صاحبه، رقمه في الشاملة، الاسم المختصر]
-const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري'],j:['الجمع بين الصحيحين','للحميدي',5567,'الجمع','الجمع بين الصحيحين للحميدي']};
+const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري']};
 // ترتيب الكتب في الأعلى. والكتاب الخاص يحمل ترتيبه ولونه وما يُغني عنه داخل ملفه
-const RANK={b:12,m:20,j:50}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||(b==='j'?'الجمع بينهما':BOOK[b][0]);
+const RANK={b:12,m:20}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||BOOK[b][0];
 let mine={}; // كتبي الخاصة المحفوظة على هذا الجهاز: المعرّف ← رأس الملف
 const under=()=>{const r=new Set(Object.values(mine).flatMap(x=>x.replaces||[]));return Object.keys(BOOK).filter(b=>r.has(b)&&!mine[b])};
 const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
@@ -65,12 +65,10 @@ darkQ.addEventListener('change',applySet);
 function keepPlace(fn){const a=mode==='read'&&$$('article').find(x=>x.getBoundingClientRect().bottom>150),y=a?.getBoundingClientRect().top;fn();if(a)scrollBy(0,a.getBoundingClientRect().top-y)}
 const size=(k,v)=>keepPlace(()=>{set[k]=Math.max(16,Math.min(46,v));applySet()});
 
-// ---------- متن الحديث: ما بين علامات التنصيص ملوّن (وليس كله من كلام النبي ﷺ)، والكلمات الغريبة تحتها نقط
+// ---------- متن الحديث: قول النبي ﷺ وحده ثخين ملوّن (مقاطعه في v)، والكلمات الغريبة تحتها نقط
 function matn(h){
-  const heads=(h.g||[]).map(i=>[i,norm(G[i].w).split(' ')]);if(h.v)return runs(h,heads);
-  return show(h.t).split('\n').map(p=>{
-    const q=(p.match(/"/g)||[]).length%2===0, parts=p.split(q?/(«[^»]*»|"[^"]*"|﴿[^﴾]*﴾)/:/(«[^»]*»)/);
-    return '<p>'+parts.map((s,i)=>{const t=word(s,heads);return i%2&&s[0]!=='﴿'?`<span class="say">${t}</span>`:t}).join('')+'</p>'}).join('')}
+  const heads=(h.g||[]).map(i=>[i,norm(G[i].w).split(' ')]);
+  return h.v?runs(h,heads):show(h.t).split('\n').map(p=>`<p>${word(p,heads)}</p>`).join('')}
 function word(s,heads){
   if(!heads.length)return esc(s);
   const tk=s.split(/(\s+)/), ix=[];tk.forEach((w,i)=>{const n=norm(w);if(n)ix.push([i,forms(n)])});
@@ -80,7 +78,7 @@ function word(s,heads){
 const key=(b,h)=>b+'-'+h.n;
 // o رقم الحديث المعروض في كتاب يبدأ ترقيمه من جديد في كل قسم. واسم الباب فيه «القسم|الكتاب»
 const no=h=>ar(h.o||h.n), part=(b,c)=>{const t=toc[b][c]||'',i=t.indexOf('|');return i<0?'':t.slice(0,i)}, chap=(b,c)=>show(toc[b][c].replace('|','، '));
-// v مقاطع المتن في الكتاب الخاص: [الطول، النوع]: ١ لفظ نبوي، ٢ أحمر، ٤ أخضر، ٨ علامة حاشية
+// v مقاطع المتن: [الطول، النوع]: ١ قول النبي ﷺ. وفي الكتاب الخاص أيضًا ٢ أحمر، ٤ أخضر، ٨ علامة حاشية
 function runs(h,heads){
   let i=0,o='';const one=(x,k,c)=>k&8?`<sup>(${x.replace(/[⁽⁾]/g,'')})</sup>`:c?`<span class="${c}">${word(show(x),heads)}</span>`:word(show(x),heads);
   for(const[l,k]of h.v){const c=[k&1&&'say',k&2&&'vr',k&4&&'vg'].filter(Boolean).join(' ');
@@ -411,12 +409,12 @@ function settings(){
   const step=(k,t)=>`<div class="set"><p>${t}<span data-v="${k}">${ar(set[k])}</span></p><div class="step"><button data-f="${k},-2" aria-label="تصغير">−</button><input type="range" min="16" max="46" step="2" value="${set[k]}" data-r="${k}" aria-label="${t}"><button data-f="${k},2" aria-label="تكبير">+</button></div></div>`;
   const dark=()=>root.dataset.theme==='dark'?2:1;
   const sw=(k,A,t)=>{const v=set[k],own=/^#/.test(v),name=own?'لون من اختيارك':A[v||0][0];return `<div class="set"><p>${t}<span>${name}</span></p><div class="sw">${A.map((c,i)=>`<button data-c="${k},${i||''}" aria-label="${c[0]}" title="${c[0]}" aria-pressed="${!own&&+(v||0)===i}" style="--c:${c[dark()]||(k==='ink'?'var(--ink)':'var(--tone)')}"><i></i></button>`).join('')}<label title="لون آخر" ${own?'aria-pressed="true"':''}><i></i><input type="color" data-own="${k}" value="${own?v:'#335577'}" aria-label="لون آخر"></label></div></div>`};
-  const d=()=>{const y=dlg.scrollTop;dlg.innerHTML=`<h2>الخط</h2><div class="set"><p>نوع الخط</p><div class="fonts">${FONTS.map(([k,t])=>`<button data-font="${k}" aria-pressed="${set.font===k}"><b>${t}</b><span>${show('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ')}</span></button>`).join('')}</div></div>${step('fs','حجم الحديث')}${step('fs2','حجم الشرح')}${sw('ink',INK,'لون الخط')}${sw('say',SAY,'لون ما بين علامات التنصيص')}
+  const d=()=>{const y=dlg.scrollTop;dlg.innerHTML=`<h2>الخط</h2><div class="set"><p>نوع الخط</p><div class="fonts">${FONTS.map(([k,t])=>`<button data-font="${k}" aria-pressed="${set.font===k}"><b>${t}</b><span>${show('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ')}</span></button>`).join('')}</div></div>${step('fs','حجم الحديث')}${step('fs2','حجم الشرح')}${sw('ink',INK,'لون الخط')}${sw('say',SAY,'لون قول النبي ﷺ')}
    <div class="set"><p>التشكيل</p><div class="three"><button data-tk="1" aria-pressed="${set.tk}">ظاهر</button><button data-tk="" aria-pressed="${!set.tk}">مخفي</button></div></div>
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
-   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).<br>الجمع بين الصحيحين للحميدي (ت ٤٨٨هـ).</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
+   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
    dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
