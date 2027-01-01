@@ -18,19 +18,21 @@ for k, (v, n) in L.items():
     need('بصمة ' + k, hashlib.sha256(b).hexdigest()[:10] == v)
 rd = lambda k: json.loads(gzip.open(f'data/{k}.json.gz').read())
 G, T = rd('g'), rd('toc')
-for k, n in (('b', 2253), ('m', 2176), ('qb', 3177)):
+for k, n in (('b', 2253), ('m', 2176), ('qb', 3177), ('qm', 2940)):
     D = rd(k); need('عدد أحاديث ' + k, len(D) >= n)
     V = [h for h in D if h.get('v')]
-    need('قول النبي في ' + k, len(V) >= {'b': 1500, 'm': 1600, 'qb': 1900}[k] and all(sum(x[0] for x in h['v']) == len(h['t']) for h in V))
+    need('قول النبي في ' + k, len(V) >= {'b': 1500, 'm': 1600, 'qb': 1900, 'qm': 2100}[k] and all(sum(x[0] for x in h['v']) == len(h['t']) for h in V))
     need('أبواب ' + k, all(0 <= h['c'] < len(T[k]) for h in D)); need('غريب ' + k, all(i < len(G) for h in D for i in h.get('g', [])))
     for f, s in (('f', 250), ('w', 2000), ('k', 400), ('d', 1600)):
         need(f'شرح {f} في {k}', all(f"{'n' if f == 'k' else f}{h[f] // s}" in L for h in D if h.get(f)))
 I = {n: e for c in range(7) for n, e in rd(f'i{c}').items()}
 need('شرح ابن رجب', len(I) >= 820 and set(I) == set(T['i']) and all(isinstance(e, dict) or isinstance(I.get(str(e)), dict) for e in I.values()) and "'شرح ابن رجب'" in js)
 E = {i: e for s in range(10) for i, e in rd(f'e{s}').items()}
-need('الموسوعة', len(E) >= 2500 and all(str(h['e']) in E and (not h['y'] & 1 or E[str(h['e'])]['w']) for k in ('b', 'm', 'qb') for h in rd(k) if h.get('e')))
+need('الموسوعة', len(E) >= 2500 and all(str(h['e']) in E and (not h['y'] & 1 or E[str(h['e'])]['w']) for k in ('b', 'm', 'qb', 'qm') for h in rd(k) if h.get('e')))
 need('الغريب', len(G) >= 3791 and all(u[0] in 'bm' for x in G for u in x['u']))
 Q = rd('qb')
 need('القرطبي على البخاري', "qb:Object.assign(" in js and len({h['n'] for h in Q}) == len(Q) and sum(1 for h in Q if h.get('b')) >= 3150 and sum(1 for h in Q if h.get('gq')) >= 540 and 'الغريب والتنبيهات للقرطبي' in js and 'babs(h.bb)' in js)
+M = rd('qm')
+need('القرطبي على مسلم', "qm:Object.assign(" in js and "new Set(['m'," in js and len({h['n'] for h in M}) == len(M) and sum(1 for h in M if h.get('m')) >= 2930)
 need('لا أثر للكتاب المحذوف', 'j' not in T and 'j' not in L)
 print('PASS' if not bad else 'FAIL: ' + '، '.join(bad)); sys.exit(bool(bad))
