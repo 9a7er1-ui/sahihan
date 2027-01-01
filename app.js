@@ -28,7 +28,7 @@ const cache={}; const url=(f,L)=>`data/${f}.json.gz?v=${L[f][0]}`;
 const load=f=>cache[f]??=list().then(L=>fetch(url(f,L))).then(r=>{if(!r.ok)throw r.status;return unzip(r)}).catch(e=>{delete cache[f];throw e});
 
 let book=ls.get('book','b'), ch=0, toc, data={}, G, saved=ls.get('saved',{}), mode='read', io, cur=null, H=[], lo=0, hi=0, fresh=null;
-const set=Object.assign({fs:24,fs2:21,tk:true,ink:'',say:'',theme:'auto',side:true},ls.get('set',{}));
+const set=Object.assign({font:'amiri',fs:24,fs2:21,tk:true,ink:'',say:'',theme:'auto',side:true},ls.get('set',{}));
 if(!BOOK[book])book='b';
 const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2000)};
 const show=t=>set.tk?t:t.replace(TK,'');
@@ -40,6 +40,8 @@ const darkQ=matchMedia('(prefers-color-scheme:dark)');
 // الألوان: [الاسم، في الفاتح، في الليلي]
 const INK=[['حبري','',''],['أسود','#000000','#ffffff'],['بنّي','#4a2c17','#e6cbb2'],['كحلي','#14305c','#bcd3f5'],['أخضر','#124a30','#b5dcc4'],['عنّابي','#6a1523','#f3bcbc'],['رمادي','#4a504d','#bfc6c2']];
 const SAY=[['لون الكتاب','',''],['عنّابي','#8c1d2b','#f2a6a4'],['أزرق','#17528a','#9ccaf3'],['أخضر','#14683f','#8fd3ab'],['بنفسجي','#64307a','#dfb5e9'],['برتقالي داكن','#964400','#f3b789'],['بلا تمييز','var(--text)','var(--text)']];
+// الخطوط: [المفتاح، الاسم]. وشكل كل خط في app.css
+const FONTS=[['amiri','أميري'],['shahrazad','شهرزاد الجديد'],['naskh','نوتو نسخ'],['latif','لطيف'],['sans','نوتو سانس'],['plex','آي بي إم بلكس']];
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 // اللون المختار يدويًّا يُقرَّب من لون الخط حتى يبقى مقروءًا على خلفية الصفحة
 function readable(h,dark){const L=lum(dark?'#131917':'#ffffff');let c=h;for(let i=0;i<20;i++){const a=lum(c),r=(Math.max(a,L)+.05)/(Math.min(a,L)+.05);if(r>=4.5)return c;c='#'+[1,3,5].map(j=>{const v=parseInt(c.slice(j,j+2),16);return Math.round(v+((dark?255:0)-v)*.12).toString(16).padStart(2,'0')}).join('')}return c}
@@ -47,7 +49,7 @@ function applySet(){
   const dark=set.theme==='dark'||set.theme==='auto'&&darkQ.matches, pick=(v,A)=>/^\d$/.test(v)?A[v][dark?2:1]:v?readable(v,dark):'';
   root.dataset.theme=dark?'dark':'light';
   for(const[k,v]of[['--fs',set.fs+'px'],['--fs2',set.fs2+'px'],['--text',pick(set.ink,INK)],['--say',pick(set.say,SAY)]])v?body.style.setProperty(k,v):body.style.removeProperty(k);
-  body.dataset.side=set.side?'on':'off';ls.set('set',set)}
+  body.dataset.side=set.side?'on':'off';body.dataset.font=set.font;ls.set('set',set)}
 darkQ.addEventListener('change',applySet);
 // يبقى الحديث الذي يُقرأ في موضعه عند تغيير الحجم
 function keepPlace(fn){const a=mode==='read'&&$$('article').find(x=>x.getBoundingClientRect().bottom>150),y=a?.getBoundingClientRect().top;fn();if(a)scrollBy(0,a.getBoundingClientRect().top-y)}
@@ -265,13 +267,14 @@ function settings(){
   const step=(k,t)=>`<div class="set"><p>${t}<span data-v="${k}">${ar(set[k])}</span></p><div class="step"><button data-f="${k},-2" aria-label="تصغير">−</button><input type="range" min="16" max="46" step="2" value="${set[k]}" data-r="${k}" aria-label="${t}"><button data-f="${k},2" aria-label="تكبير">+</button></div></div>`;
   const dark=()=>root.dataset.theme==='dark'?2:1;
   const sw=(k,A,t)=>{const v=set[k],own=/^#/.test(v),name=own?'لون من اختيارك':A[v||0][0];return `<div class="set"><p>${t}<span>${name}</span></p><div class="sw">${A.map((c,i)=>`<button data-c="${k},${i||''}" aria-label="${c[0]}" title="${c[0]}" aria-pressed="${!own&&+(v||0)===i}" style="--c:${c[dark()]||(k==='ink'?'var(--ink)':'var(--tone)')}"><i></i></button>`).join('')}<label title="لون آخر" ${own?'aria-pressed="true"':''}><i></i><input type="color" data-own="${k}" value="${own?v:'#335577'}" aria-label="لون آخر"></label></div></div>`};
-  const d=()=>{const y=dlg.scrollTop;dlg.innerHTML=`<h2>الخط</h2>${step('fs','حجم الحديث')}${step('fs2','حجم الشرح')}${sw('ink',INK,'لون الخط')}${sw('say',SAY,'لون ما بين علامات التنصيص')}
+  const d=()=>{const y=dlg.scrollTop;dlg.innerHTML=`<h2>الخط</h2><div class="set"><p>نوع الخط</p><div class="fonts">${FONTS.map(([k,t])=>`<button data-font="${k}" aria-pressed="${set.font===k}"><b>${t}</b><span>${show('إِنَّمَا الأَعْمَالُ بِالنِّيَّاتِ')}</span></button>`).join('')}</div></div>${step('fs','حجم الحديث')}${step('fs2','حجم الشرح')}${sw('ink',INK,'لون الخط')}${sw('say',SAY,'لون ما بين علامات التنصيص')}
    <div class="set"><p>التشكيل</p><div class="three"><button data-tk="1" aria-pressed="${set.tk}">ظاهر</button><button data-tk="" aria-pressed="${!set.tk}">مخفي</button></div></div>
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
    <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ).<br>الجمع بين الصحيحين للحميدي (ت ٤٨٨هـ).</p><p>الشروح: فتح الباري لابن حجر، والتوشيح والديباج للسيوطي، والمنهاج للنووي. والغريب من كتاب الحميدي.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
+   dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
    const num=(k,v)=>{size(k,v);dlg.querySelector(`[data-v=${k}]`).textContent=ar(set[k]);dlg.querySelector(`[data-r=${k}]`).value=set[k]};
    dlg.querySelectorAll('[data-f]').forEach(x=>x.onclick=()=>{const[k,s]=x.dataset.f.split(',');num(k,set[k]+ +s)});
    dlg.querySelectorAll('[data-r]').forEach(x=>x.oninput=()=>num(x.dataset.r,+x.value));
@@ -280,8 +283,8 @@ function settings(){
    dlg.querySelectorAll('[data-th]').forEach(x=>x.onclick=()=>{set.theme=x.dataset.th;applySet();d()});
    const redo=()=>{if(mode==='read'){const n=wide()?cur?.n:ls.get('at-'+book,null);read(book,null,n)}else route()};
    dlg.querySelectorAll('[data-tk]').forEach(x=>x.onclick=()=>{set.tk=!!x.dataset.tk;applySet();d();redo()});
-   dlg.querySelector('[data-reset]').onclick=()=>{Object.assign(set,{fs:24,fs2:21,ink:'',say:'',tk:true});applySet();d();redo()}};
-  dlg.className='see';d();if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+   dlg.querySelector('[data-reset]').onclick=()=>{Object.assign(set,{font:'amiri',fs:24,fs2:21,ink:'',say:'',tk:true});applySet();d();redo()}};
+  dlg.className='see';d();if(!dlg.open)dlg.showModal();dlg.tabIndex=-1;dlg.focus();dlg.scrollTop=0}
 
 // ---------- الانتقال (زر الرجوع في المتصفح يعمل)
 const bad=()=>view.innerHTML='<p class="note">تعذّر فتح الكتاب. تحقّق من الاتصال ثم أعد فتح التطبيق.</p>';
