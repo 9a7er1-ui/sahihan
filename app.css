@@ -62,6 +62,7 @@ main{display:block}
 #num{width:84px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--page);text-align:center;font-size:16px}
 .zoom{display:none}.zoom button{font-size:17px;min-width:44px;padding:0;color:var(--soft)}.zoom button+button{font-size:21px}
 .chap{display:block;width:100%;text-align:start;padding:9px 12px;line-height:1.55}
+.part{margin:14px 12px 4px;font-weight:700;color:var(--tone)}.part:first-of-type{margin-top:4px}
 .chap[aria-current=true]{background:var(--bind);color:#fff;font-weight:600}
 @media(hover:hover){.chap:not([aria-current=true]):hover,.acts button:not([aria-expanded=true]):hover,.hit:hover{background:var(--desk)}.acts button:not([aria-expanded=true]):hover{border-color:var(--tone)}}
 
@@ -81,6 +82,9 @@ article.kept::before{background:radial-gradient(circle,var(--tone) 0 4px,var(--p
 .matn p,.tx p,.tx.own,dd{text-align:justify;text-align-last:start;text-wrap:pretty}
 @container (max-width:9.5em){.matn p,.tx p,.tx li,dd{text-align:start}}
 .say{color:var(--say)}
+/* كتاب خاص يميّز ما انفرد به كل من الصحيحين باللون */
+.vr{color:#b3261e}.vg{color:#0b6b35}[data-theme=dark] .vr{color:#ff9d94}[data-theme=dark] .vg{color:#7fd8a2}.say.vr,.say.vg{font-weight:700}.matn sup{font:600 .55em/1 var(--ui);color:var(--tone);margin-inline:2px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;font-size:14.5px}.key span::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:currentColor;margin-inline-end:7px}.pre{opacity:.85;margin-bottom:10px}
 .gw{text-decoration:underline dotted var(--tone);text-decoration-thickness:2px;text-underline-offset:.42em;cursor:pointer}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 .acts button{border:1px solid var(--line);padding:0 14px;font-size:15px}
