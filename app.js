@@ -82,9 +82,11 @@ const key=(b,h)=>b+'-'+h.n;
 const no=h=>ar(h.o||h.n), part=(b,c)=>{const t=toc[b][c]||'',i=t.indexOf('|');return i<0?'':t.slice(0,i)}, chap=(b,c)=>show(toc[b][c].replace('|','، '));
 // v مقاطع المتن في الكتاب الخاص: [الطول، النوع]: ١ لفظ نبوي، ٢ أحمر، ٤ أخضر، ٨ علامة حاشية
 function runs(h,heads){
-  let i=0,o='<p>';for(const[l,k]of h.v){const c=[k&1&&'say',k&2&&'vr',k&4&&'vg'].filter(Boolean).join(' ');
-    o+=h.t.slice(i,i+=l).split('\n').map(x=>x&&(k&8?`<sup>(${x.replace(/[⁽⁾]/g,'')})</sup>`:c?`<span class="${c}">${word(show(x),heads)}</span>`:word(show(x),heads))).join('</p><p>')}
-  return o+'</p>'}
+  let i=0,o='';const one=(x,k,c)=>k&8?`<sup>(${x.replace(/[⁽⁾]/g,'')})</sup>`:c?`<span class="${c}">${word(show(x),heads)}</span>`:word(show(x),heads);
+  for(const[l,k]of h.v){const c=[k&1&&'say',k&2&&'vr',k&4&&'vg'].filter(Boolean).join(' ');
+    o+=h.t.slice(i,i+=l).split('\n').map(p=>p.split(/ *\u2003+ */).map(x=>x&&one(x,k,c)).join('\u2003')).join('\n')}
+  // بيت الشعر شطران متقابلان، فإن ضاق السطر نزل الثاني تحت الأول
+  return o.split('\n').map(p=>p.includes('\u2003')?`<p class="vs">${p.split('\u2003').map(x=>`<i>${x}</i>`).join('')}</p>`:`<p>${p}</p>`).join('')}
 // مقطع الصوت من ملف الكتاب الخاص: [من حديث، إلى حديث، الرابط]
 const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
