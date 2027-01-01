@@ -84,6 +84,7 @@ article.kept::before{background:radial-gradient(circle,var(--tone) 0 4px,var(--p
 .say{color:var(--say)}
 /* كتاب خاص يميّز ما انفرد به كل من الصحيحين باللون */
 .vr{color:#b3261e}.vg{color:#0b6b35}[data-theme=dark] .vr{color:#ff9d94}[data-theme=dark] .vg{color:#7fd8a2}.say.vr,.say.vg{font-weight:700}.matn sup{font:600 .55em/1 var(--ui);color:var(--tone);margin-inline:2px}
+.matn .vs{display:flex;flex-wrap:wrap;gap:0 2em}.vs i{font-style:normal}.vs i+i{margin-inline-start:auto}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;font-size:14.5px}.key span::before{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:currentColor;margin-inline-end:7px}.pre{opacity:.85;margin-bottom:10px}
 .gw{text-decoration:underline dotted var(--tone);text-decoration-thickness:2px;text-underline-offset:.42em;cursor:pointer}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
