@@ -1,5 +1,5 @@
 // الصحيحان — العمل دون إنترنت. هذا الملف يُولَّد من tools/sw.template.js بالأمر: python3 tools/build.py
-const SHELL='sahihan-shell-ab1458ee41', DATA='sahihan-data';
+const SHELL='sahihan-shell-67d485d60a', DATA='sahihan-data';
 const FILES=["index.html", "app.css", "app.js", "files.json", "fflate.js", "manifest.json", "fonts/amiri-Bold.woff2", "fonts/amiri-Regular.woff2", "fonts/arefruqaa-700.woff2", "fonts/honorifics.woff2", "fonts/lateef-400.woff2", "fonts/lateef-700.woff2", "fonts/naskh-400.woff2", "fonts/naskh-700.woff2", "fonts/notosans-400.woff2", "fonts/notosans-700.woff2", "fonts/plex-400.woff2", "fonts/plex-600.woff2", "fonts/plexar-400.woff2", "fonts/plexar-700.woff2", "fonts/scheherazade-400.woff2", "fonts/scheherazade-700.woff2", "icons/apple-touch-icon.png", "icons/favicon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 const CORE=["data/toc.json.gz?v=a7a0974893", "data/g.json.gz?v=b82e4d6837", "data/b.json.gz?v=37a0bd1082", "data/m.json.gz?v=8f609a32a8", "data/qb.json.gz?v=e440c628ea", "data/qm.json.gz?v=ae5b1ee422"]; // الكتب والغريب والفهارس: تُحفظ عند أول فتح
 self.addEventListener('install',e=>e.waitUntil((async()=>{
