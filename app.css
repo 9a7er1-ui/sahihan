@@ -25,7 +25,7 @@
 /* على body لا root: لون الكتاب يتغيّر مع الكتاب المفتوح */
 /* لكل كتاب لون: c0 في الفاتح وخلفية الرأس، وc1 للكتابة في الليلي */
 body{--c0:#7a1a27;--c1:#f2a6a4}
-[data-b=b],[data-c=b]{--c0:#7a1a27;--c1:#f2a6a4}[data-b=m],[data-c=m]{--c0:#17456f;--c1:#9ccaf3}[data-b=j],[data-c=j]{--c0:#54275f;--c1:#dfb5e9}[data-b=sj],[data-c=sj]{--c0:#7d5c00;--c1:#ecc95c}[data-b=dw],[data-c=dw]{--c0:#1c5a38;--c1:#9ad8b0}[data-b=tr],[data-c=tr]{--c0:#8a4a0c;--c1:#f0bd85}[data-b=ns],[data-c=ns]{--c0:#0b5a63;--c1:#8fd6dd}[data-b=mj],[data-c=mj]{--c0:#3d3a8c;--c1:#b9b8f5}[data-b=ml],[data-c=ml]{--c0:#5c5312;--c1:#dccf80}[data-b=ah],[data-c=ah]{--c0:#3b4650;--c1:#b9c6d0}[data-b=um],[data-c=um]{--c0:#8c2463;--c1:#f3a6cf}[data-b=bl],[data-c=bl]{--c0:#6a3b22;--c1:#e3b79c}
+[data-b=b],[data-c=b]{--c0:#7a1a27;--c1:#f2a6a4}[data-b=m],[data-c=m]{--c0:#17456f;--c1:#9ccaf3}[data-b=j],[data-c=j]{--c0:#54275f;--c1:#dfb5e9}[data-b=sj],[data-c=sj]{--c0:#7d5c00;--c1:#ecc95c}[data-b=dw],[data-c=dw]{--c0:#1c5a38;--c1:#9ad8b0}[data-b=tr],[data-c=tr]{--c0:#8a4a0c;--c1:#f0bd85}[data-b=ns],[data-c=ns]{--c0:#0b5a63;--c1:#8fd6dd}[data-b=mj],[data-c=mj]{--c0:#3d3a8c;--c1:#b9b8f5}[data-b=ml],[data-c=ml]{--c0:#5c5312;--c1:#dccf80}[data-b=ah],[data-c=ah]{--c0:#3b4650;--c1:#b9c6d0}[data-b=um],[data-c=um]{--c0:#8c2463;--c1:#f3a6cf}[data-b=bl],[data-c=bl]{--c0:#6a3b22;--c1:#e3b79c}[data-b=rd],[data-c=rd]{--c0:#54275f;--c1:#dfb5e9}[data-b=rb],[data-c=rb]{--c0:#9a3a10;--c1:#f5b196}
 body{--bind:var(--c0);--tone:var(--bind);--text:var(--ink);--say:var(--tone)}[data-theme=dark] body{--tone:var(--c1)}
 
 [data-font=shahrazad]{--matn:Shahrazad,Honor,Matn,serif}[data-font=naskh]{--matn:Naskh,Honor,Matn,serif}[data-font=latif]{--matn:Latif,Honor,Matn,serif}
