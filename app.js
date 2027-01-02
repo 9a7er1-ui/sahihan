@@ -12,10 +12,11 @@ const words=t=>t.replace(/[﵀-﵏﷾﷿]/g,c=>HON[c]||c);
 
 // الكتب: [الاسم، صاحبه، رقمه في الشاملة، الاسم المختصر]
 const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري'],
-  qb:Object.assign(['اختصار البخاري','للقرطبي',127656,'البخاري','اختصار صحيح البخاري للقرطبي'],{c:'b',plain:1}),
-  qm:Object.assign(['تلخيص مسلم','للقرطبي',132524,'مسلم','تلخيص صحيح مسلم للقرطبي'],{c:'m',plain:1})};
+  qb:Object.assign(['مختصر البخاري','للقرطبي',127656,'البخاري','اختصار صحيح البخاري للقرطبي'],{c:'b',plain:1}),
+  qm:Object.assign(['مختصر مسلم','للقرطبي',132524,'مسلم','تلخيص صحيح مسلم للقرطبي'],{c:'m',plain:1})};
 // كتب السنن والموطأ والمسند والمتون: [المعرّف، الاسم المختصر، الاسم، اللون]
-for(const[b,t,n,c]of[['abudawud','أبو داود','سنن أبي داود','dw'],['tirmidhi','الترمذي','جامع الترمذي','tr'],['nasai','النسائي','سنن النسائي','ns'],['ibnmajah','ابن ماجه','سنن ابن ماجه','mj'],['muwatta','مالك','موطأ مالك','ml'],['musnad','أحمد','مسند أحمد','ah'],['umda','العمدة','عمدة الأحكام','um'],['bulugh','البلوغ','بلوغ المرام','bl']])BOOK[b]=Object.assign([n,'',null,t,n],{c,plain:1,tab:t,find:t});
+// والأخير ما يُكتب تحت الخط في الغلاف: محقق النسخة التي أُخذ منها النص
+for(const[b,t,n,c,ed]of[['abudawud','أبو داود','سنن أبي داود','dw','الأرنؤوط'],['tirmidhi','الترمذي','جامع الترمذي','tr','بشار عواد'],['nasai','النسائي','سنن النسائي','ns','عرقسوسي'],['ibnmajah','ابن ماجه','سنن ابن ماجه','mj','الأرنؤوط'],['muwatta','مالك','موطأ مالك','ml','الأعظمي'],['musnad','أحمد','مسند أحمد','ah','الأرنؤوط'],['umda','العمدة','عمدة الأحكام','um','المقدسي'],['bulugh','البلوغ','بلوغ المرام','bl','الفحل']])BOOK[b]=Object.assign([n,'',null,t,n],{c,plain:1,tab:t,find:t,ed});
 // اسم الكتاب في البحث، لتمييز كتابين لصحيح واحد
 for(const[b,t]of[['b','البخاري للزبيدي'],['qb','البخاري للقرطبي'],['m','مسلم للمنذري'],['qm','مسلم للقرطبي']])BOOK[b].find=t;
 // ترتيب الكتب في الأعلى. والكتاب الخاص يحمل ترتيبه ولونه وما يُغني عنه داخل ملفه
@@ -477,8 +478,12 @@ const open=h=>()=>{if(location.hash===h)return route();Y[h]=0;location.hash=h};
 $('#go-search').onclick=open('#search');$('#go-gharib').onclick=open('#gharib');$('#go-saved').onclick=open('#daftari');$('#go-set').onclick=settings;
 if('scrollRestoration'in history)history.scrollRestoration='manual';
 
+// الغلاف: فوق الخط الأصل باسم موحّد، وتحته صاحب المختصر أو محقق النسخة بالاسم المشهور وحده
+const coverName=n=>/الصحيحين/.test(n)?'الجامع':/^(مختصر|اختصار|تلخيص)/.test(n)?'مختصر '+(/مسلم/.test(n)?'مسلم':'البخاري'):n;
+const coverBy=b=>BOOK[b].ed||(BOOK[b][1]||'').replace(/^لل/,'ال').replace(/^لابن /,'ابن ');
 function drawTabs(){const u=under(),L=order().filter(b=>!u.includes(b)),el=$('.tabs');
-  el.innerHTML=L.map(b=>`<button data-book="${b}" data-c="${hue(b)}">${esc(tab(b))}${BOOK[b][1]?` <small>${esc(BOOK[b][1])}</small>`:''}</button>`).join('')+(u.length?'<button id="others">كتب أخرى</button>':'')}
+  const cover=(at,t,by)=>{const r=t.split(' '),z=r.splice(/^(أبي|ابن)$/.test(r[1])?1:-1).join(' '),a=r.join(' ');return `<button ${at}><b>${a&&`<i>${esc(a)}</i>`}${esc(z)}</b><small>${esc(by)}</small></button>`};
+  el.innerHTML=L.map(b=>cover(`data-book="${b}" data-c="${hue(b)}" aria-label="${esc(tab(b)+' '+(BOOK[b][1]||''))}"`,coverName(BOOK[b][0]),coverBy(b))).join('')+(u.length?cover('id="others"','كتب أخرى','المزيد'):'')}
 // عجلة الفأرة تحرّك شريط الكتب
 $('.tabs').addEventListener('wheel',e=>{const t=e.currentTarget;if(!e.deltaX&&t.scrollWidth>t.clientWidth){e.preventDefault();t.scrollLeft-=e.deltaY}},{passive:false});
 applySet();

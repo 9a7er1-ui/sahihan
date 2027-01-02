@@ -44,6 +44,8 @@ for s, b in P.items():
     at = T['sh'][s]; X = [rd(f'{s}{i}') for i in range(len(at))]; ids = {k for x in X for k in x}; H = [h for h in W[b] if h.get(s)]
     need('شرح ' + s, len(H) >= {'awn': 5049, 'tuhfa': 3761, 'sindina': 2171, 'sindiim': 3671, 'zurqani': 2501, 'ihkam': 382, 'subul': 1562}[s] and all(str(h[s]) in ids for h in H) and s + ':' in js)
 need('الشرح ليس في الشريط', not any(s in T for s in P) and 'own(h,0)' in js)
+need('أسماء الأغلفة موحّدة وتحتها المحقق', 'const coverName=' in js and 'const coverBy=' in js and "'dw','الأرنؤوط'" in js)
+need('أغلفة الكتب بمقاس واحد', 'width:var(--cw);height:var(--ch)' in css and 'const cover=' in js)
 need('شريط الكتب الملون', '.tabs' in css and all(f'[data-c={c}]' in css for c in ('b', 'm', 'dw', 'tr', 'ns', 'mj', 'ml', 'ah', 'um', 'bl')))
 need('شرح خاص وخط خاص', "h.type==='sharh'" in js and "h.type==='font'" in js)
 GW = {e['w']: e['x'] for e in G} if (G := rd('g')) else {}
