@@ -54,5 +54,8 @@ GW = {e['w']: e['x'] for e in G} if (G := rd('g')) else {}
 strip = lambda t: re.sub('[\u064b-\u0652\u0670]', '', t)
 GS = {strip(k): strip(v) for k, v in GW.items()}
 need('الغريب بعد تصحيح المنزاح', len(G) >= 3955 and GS.get('كبا يكبو') == 'عثر' and GS.get('الكظم') == 'الإمساك' and GS.get('أرصده') == 'أي أعده' and 'والنضخ' in GS)
+for name, x in {'ترتيب الكتب': 'function arrange(', 'الترتيب الأصلي': 'الترتيب الأصلي', 'تعديل النص': 'function editText(', 'تعديلاتي': 'function myEdits(', 'الضغطة المطولة': 'setSel(b,u,u)', 'إلى دفتري': '>إلى دفتري</button>', 'فوائد بمصادرها': 'function notesOf(', 'التصنيف': 'function tagged(', 'البطاقات': 'function paintCard(', 'بطاقاتي': 'بطاقاتي', 'تصدير Word': 'function wordFile(', 'نسخة احتياطية': 'data-bk', 'السحب بين الأحاديث': 'step(dx>0?1:-1)', 'منع انطفاء الشاشة': 'منع انطفاء الشاشة'}.items(): need(name, x in js)
+need('الإعدادات', '>الإعدادات</button>' in html and 'id="selbar"' in html)
+need('نص الموسوعة لا يُعدَّل', 'sh.T&&b.matches' in js and js.count('sh.T=T') == 1)
 need('لا أثر للكتاب المحذوف', 'j' not in T and 'j' not in L)
 print('PASS' if not bad else 'FAIL: ' + '، '.join(bad)); sys.exit(bool(bad))
