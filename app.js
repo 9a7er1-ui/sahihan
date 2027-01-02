@@ -107,7 +107,7 @@ const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}"
 // e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
 // شروح الكتاب نفسه أولًا، ثم شروح الصحيحين، ثم الشرح الخاص لصحيح مسلم (يُربط برقم مسلم)
 const own=(h,m)=>Object.keys(PS).filter(k=>h[k]&&(PS[k].of==='m')==m).map(k=>[k,PS[k].name]);
-const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...own(h,0),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...own(h,1),['l','روابط']];
+const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...(h.bx?[['c','أبواب البخاري']]:[]),...own(h,0),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...own(h,1),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
 // أبواب في الكتاب ليس تحتها حديث مرقم: [الباب، نصه]، تُعرض قبل الحديث التالي (bb) أو بعد آخر حديث في الكتاب (af)
 const babs=A=>(A||[]).map(([t,x])=>`${t?`<p class="bab">${esc(show(t))}</p>`:''}${x?`<div class="matn pre">${show(x).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`).join('');
@@ -161,6 +161,7 @@ function fill(el,k,h){
   const b=book,id=key(b,h);el.setAttribute('aria-live','off');
   if('gxv'.includes(k)){if(k!=='g')ls.set('kind',k);el.job=k+id;el.innerHTML='<p class="note">يُفتح…</p>';ency(el,k,h,k+id).catch(()=>el.job===k+id&&fail(el))}
   else if(k==='h')el.innerHTML=`<div class="sh"><h3>الحاشية</h3><div class="tx"><ol>${h.hx.map((t,i)=>`<li data-i="${ar(i+1)}">${esc(show(t))}</li>`).join('')}</ol></div></div>`;
+  else if(k==='c')el.innerHTML=`<div class="sh"><h3>أبوابه في البخاري</h3><div class="tx"><ol>${h.bx.map((t,i)=>`<li data-i="${ar(i+1)}">${esc(show(t))}</li>`).join('')}</ol></div></div>`;
   else if(k==='l')el.innerHTML=links(b,h);
   else if(k==='n'){el.innerHTML='<div class="sh"><textarea aria-label="فائدتي على الحديث" placeholder="اكتب فائدتك على هذا الحديث"></textarea><div class="row"><button class="main">حفظ الفائدة</button></div></div>';
     const x=el.querySelector('textarea');x.value=ls.get('draft-'+id,'')||saved[id]?.note||'';x.oninput=()=>ls.set('draft-'+id,x.value);
@@ -237,7 +238,7 @@ document.addEventListener('click',ev=>{
   const inPanel=t.closest('#panel');if(!a&&!inPanel)return;
   const h=inPanel?cur:H.find(x=>x.n==a.dataset.n);if(!h)return;
   if('save'in s){const on=!saved[key(book,h)]?.fav;save(key(book,h),{fav:on});return toast(on?'حُفظ في دفتري':'أُزيل من المحفوظات')}
-  if('copy'in s)return copy(h.t.replace(/⁽.⁾/g,'')+`\n[${BOOK[book][4]}${part(book,h.c)&&'، '+part(book,h.c)}، رقم ${no(h)}]`);
+  if('copy'in s)return copy(h.t.replace(/⁽[^⁾]*⁾/g,'')+`\n[${BOOK[book][4]}${part(book,h.c)&&'، '+part(book,h.c)}، رقم ${no(h)}]`);
   const k=s.sh;if(!k)return;
   if(wide())return pickHadith(h,k);
   const slot=a.querySelector('.slot'),was=t.getAttribute('aria-expanded')==='true';
@@ -381,7 +382,7 @@ function account(){
   if(!dlg.open)dlg.showModal();dlg.scrollTop=0;paint()}
 
 // ---------- البحث
-const hitRow=(b,h,ws)=>{const tk=h.t.replace(/⁽.⁾/g,'').replace(/\n/g,' ').split(' '),on=tk.map(w=>norm(w)).map(w=>w&&ws.some(x=>w.includes(x))),at=Math.max(0,on.indexOf(true)-8);
+const hitRow=(b,h,ws)=>{const tk=h.t.replace(/⁽[^⁾]*⁾/g,'').replace(/\n/g,' ').split(' '),on=tk.map(w=>norm(w)).map(w=>w&&ws.some(x=>w.includes(x))),at=Math.max(0,on.indexOf(true)-8);
   return `<button class="hit" data-go="${b}-${h.n}"><small>${BOOK[b].find?BOOK[b][0]+' '+BOOK[b][1]:BOOK[b][0]} ${no(h)}، ${esc(chap(b,h.c))}</small><span>${at?'… ':''}${tk.slice(at,at+34).map((w,i)=>on[at+i]?`<mark>${esc(show(w))}</mark>`:esc(show(w))).join(' ')}${at+34<tk.length?' …':''}</span></button>`};
 let sq=0;
 function search(){

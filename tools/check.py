@@ -7,7 +7,7 @@ bad = []
 def need(name, ok):
     if not ok: bad.append(name)
 for name, src, s in [('البحث', js, 'function search('), ('الغريب', js, 'function gharib('), ('دفتري', js, 'function notebook('), ('الشروح', js, 'function sharh('),
-    ('روابط', js, 'function links('), ('الدرر محصورة', js, 'm%5B%5D=256'), ('نسخ', js, 'data-copy'), ('حفظ', js, 'data-save'), ('فائدة', js, 'حفظ الفائدة'),
+    ('روابط', js, 'function links('), ('الدرر محصورة', js, 'm%5B%5D=256'), ('نسخ', js, 'data-copy'), ('أبواب البخاري', js, "h.bx?[['c','أبواب البخاري']]"), ('حفظ', js, 'data-save'), ('فائدة', js, 'حفظ الفائدة'),
     ('حجم الحديث', js, 'حجم الحديث'), ('حجم الشرح', js, 'حجم الشرح'), ('لون الخط', js, 'لون الخط'), ('لون قول النبي', js, 'لون قول النبي ﷺ'), ('قول النبي ثخين', css, '.say{color:var(--say);font-weight:700}'), ('لون من اختياره', js, 'data-own'),
     ('التشكيل', js, 'data-tk'), ('المظهر', js, 'data-th'), ('دون إنترنت', js, 'تحميل الكل'), ('السهمان', js, 'ArrowLeft'), ('مواضع البخاري', js, 'data-at'),
     ('رقم الحديث', js, "id=\"num\""), ('عمودان', css, '#panel'), ('الدارة', css, 'article.kept::before'), ('نوع الخط', js, 'const FONTS='), ('محاذاة من الجهتين', css, 'text-align:justify'), ('المزامنة', js, 'hadith_sync?select'), ('ضم الفوائد', js, 'function merge('), ('كتبي الخاصة', js, 'كتبي الخاصة'), ('مسحها عند الخروج', js, 'await my.wipe()'), ('كتب أخرى', js, "id=\"others\""), ('استماع', js, '>استماع</a>'), ('أقسام الكتاب الخاص', js, 'function goNum('), ('ألوان الكتاب الخاص', css, '.vr{'), ('الحاشية', js, "'الحاشية'"), ('معاني الكلمات', js, "'معاني الكلمات'"), ('الشرح الميسر', js, "'الشرح الميسر'"), ('مصدر الموسوعة', js, 'HadeethEnc.com'), ('التثبيت', html, 'manifest.json'), ('العمل دون إنترنت', sw, 'sahihan-shell-')]: need(name, s in src)
