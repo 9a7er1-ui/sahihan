@@ -14,11 +14,18 @@ const words=t=>t.replace(/[﵀-﵏﷾﷿]/g,c=>HON[c]||c);
 const BOOK={b:['مختصر البخاري','للزبيدي',96283,'البخاري','التجريد الصريح للزبيدي'],m:['مختصر مسلم','للمنذري',17616,'مسلم','مختصر صحيح مسلم للمنذري'],
   qb:Object.assign(['اختصار البخاري','للقرطبي',127656,'البخاري','اختصار صحيح البخاري للقرطبي'],{c:'b',plain:1}),
   qm:Object.assign(['تلخيص مسلم','للقرطبي',132524,'مسلم','تلخيص صحيح مسلم للقرطبي'],{c:'m',plain:1})};
+// كتب السنن والموطأ والمسند والمتون: [المعرّف، الاسم المختصر، الاسم، اللون]
+for(const[b,t,n,c]of[['abudawud','أبو داود','سنن أبي داود','dw'],['tirmidhi','الترمذي','جامع الترمذي','tr'],['nasai','النسائي','سنن النسائي','ns'],['ibnmajah','ابن ماجه','سنن ابن ماجه','mj'],['muwatta','مالك','موطأ مالك','ml'],['musnad','أحمد','مسند أحمد','ah'],['umda','العمدة','عمدة الأحكام','um'],['bulugh','البلوغ','بلوغ المرام','bl']])BOOK[b]=Object.assign([n,'',null,t,n],{c,plain:1,tab:t,find:t});
 // اسم الكتاب في البحث، لتمييز كتابين لصحيح واحد
 for(const[b,t]of[['b','البخاري للزبيدي'],['qb','البخاري للقرطبي'],['m','مسلم للمنذري'],['qm','مسلم للقرطبي']])BOOK[b].find=t;
 // ترتيب الكتب في الأعلى. والكتاب الخاص يحمل ترتيبه ولونه وما يُغني عنه داخل ملفه
-const RANK={b:12,qb:14,qm:20,m:30}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||BOOK[b][0];
+const RANK={b:12,qb:14,qm:20,m:30}, hue=b=>BOOK[b]?.c||b, tab=b=>BOOK[b].tab||BOOK[b][3];
+Object.keys(BOOK).slice(4).forEach((b,i)=>RANK[b]=40+i);
 let mine={}; // كتبي الخاصة المحفوظة على هذا الجهاز: المعرّف ← رأس الملف
+// شروح تُفتح من الحديث نفسه ولا تظهر في الأعلى: المتن (of) واسم الزر والعنوان. وشرح كل حديث في ملف `المعرّف` ثم رقم الجزء، وأول أرقام كل جزء في toc.sh. والشرح الخاص يُضاف إليها من ملفه
+const PS={awn:['abudawud','عون المعبود','عون المعبود للعظيم آبادي (ت ١٣٢٩هـ)، ومعه حاشية ابن القيم'],tuhfa:['tirmidhi','تحفة الأحوذي','تحفة الأحوذي للمباركفوري (ت ١٣٥٣هـ)'],sindina:['nasai','حاشية السندي','حاشية السندي (ت ١١٣٨هـ) على سنن النسائي'],sindiim:['ibnmajah','حاشية السندي','حاشية السندي (ت ١١٣٨هـ) على سنن ابن ماجه'],zurqani:['muwatta','شرح الزرقاني','شرح الزرقاني (ت ١١٢٢هـ) على الموطأ'],ihkam:['umda','إحكام الأحكام','إحكام الأحكام لابن دقيق العيد (ت ٧٠٢هـ)'],subul:['bulugh','سبل السلام','سبل السلام للصنعاني (ت ١١٨٢هـ)']};
+for(const k in PS)PS[k]={of:PS[k][0],name:PS[k][1],title:PS[k][2]};
+const PUB=new Set([...Object.keys(BOOK),...Object.keys(PS)]);
 // الكتب المساندة في «كتب أخرى»: المنذري، وما يُغني عنه كتاب خاص
 const under=()=>{const r=new Set(['m',...Object.values(mine).flatMap(x=>x.replaces||[])]);return Object.keys(BOOK).filter(b=>r.has(b)&&!mine[b])};
 const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
@@ -69,7 +76,7 @@ function applySet(){
   body.dataset.side=set.side?'on':'off';body.dataset.font=set.font;ls.set('set',set)}
 darkQ.addEventListener('change',applySet);
 // يبقى الحديث الذي يُقرأ في موضعه عند تغيير الحجم
-function keepPlace(fn){const a=mode==='read'&&$$('article').find(x=>x.getBoundingClientRect().bottom>150),y=a?.getBoundingClientRect().top;fn();if(a)scrollBy(0,a.getBoundingClientRect().top-y)}
+function keepPlace(fn){const a=mode==='read'&&$$('article').find(x=>x.getBoundingClientRect().bottom>150),y=a&&a.getBoundingClientRect().top;fn();if(a)scrollBy(0,a.getBoundingClientRect().top-y)}
 const size=(k,v)=>keepPlace(()=>{set[k]=Math.max(16,Math.min(46,v));applySet()});
 
 // ---------- متن الحديث: قول النبي ﷺ وحده ثخين ملوّن (مقاطعه في v)، والكلمات الغريبة تحتها نقط
@@ -97,7 +104,9 @@ const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
 // e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
-const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),['l','روابط']];
+// شروح الكتاب نفسه أولًا، ثم شروح الصحيحين، ثم الشرح الخاص لصحيح مسلم (يُربط برقم مسلم)
+const own=(h,m)=>Object.keys(PS).filter(k=>h[k]&&(PS[k].of==='m')==m).map(k=>[k,PS[k].name]);
+const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...own(h,0),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...own(h,1),['l','روابط']];
 const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
 // أبواب في الكتاب ليس تحتها حديث مرقم: [الباب، نصه]، تُعرض قبل الحديث التالي (bb) أو بعد آخر حديث في الكتاب (af)
 const babs=A=>(A||[]).map(([t,x])=>`${t?`<p class="bab">${esc(show(t))}</p>`:''}${x?`<div class="matn pre">${show(x).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`).join('');
@@ -108,11 +117,12 @@ function card(b,h,prev){
   return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||s.note?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${babs(h.bb)}${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]||BOOK[b].plain?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre">${show(h.pre).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(s)}<button data-copy>نسخ</button></div><div class="slot"></div>${babs(h.af)}</article>`}
 
 // ---------- القراءة
-async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;for(const h of r){const n=rajab(h);if(n)h.i=n}data[b]=r}return data[b]}
+async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;for(const h of r){const n=rajab(h);if(n)h.i=n}for(const k in PS){const s=PS[k];if(!s.files||s.of!==b&&s.of!=='m')continue;const X=await load(`~${k}/ix`);for(const h of r){const n=X[s.of==='m'?h.m:h.n];if(n)h[k]=n}}data[b]=r}return data[b]}
 function chrome(m){mode=m;body.dataset.mode=m;body.dataset.b=hue(book);
   $$('[data-book]').forEach(x=>x.setAttribute('aria-current',m==='read'&&x.dataset.book===book));$('#others')?.setAttribute('aria-current',m==='read'&&under().includes(book));
   for(const[i,k]of[['search','search'],['gharib','gharib'],['saved','saved']])$('#go-'+i).setAttribute('aria-current',m===k);
-  $('meta[name=theme-color]').content=getComputedStyle(body).getPropertyValue('--bind').trim().startsWith('var')?'#7a1a27':{b:'#7a1a27',m:'#17456f',j:'#54275f'}[hue(book)]}
+  $('meta[name=theme-color]').content=getComputedStyle(body).getPropertyValue('--c0').trim()||'#7a1a27';
+  const t=$('.tabs'),x=t.querySelector('[aria-current=true]');if(x&&t.scrollWidth>t.clientWidth){const a=x.getBoundingClientRect(),o=t.getBoundingClientRect();t.scrollBy({left:a.left+a.width/2-o.left-o.width/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}
 const chapList=()=>toc[book].map((t,i)=>{const p=part(book,i);return `${p&&p!==part(book,i-1)?`<p class="part">${esc(p)}</p>`:''}<button class="chap" data-ch="${i}" aria-current="${i===ch}">${esc(show(p?t.slice(p.length+1):t))}</button>`}).join('');
 const rows=(a,z)=>H.slice(a,z).map((h,k)=>card(book,h,H[a+k-1]?.bab)).join('');
 function addDown(){if(hi>=H.length)return;const z=Math.min(H.length,hi+12);$('#list').insertAdjacentHTML('beforeend',rows(hi,z));hi=z;if(hi>=H.length){io?.disconnect();endOf()}}
@@ -159,23 +169,24 @@ function fill(el,k,h){
 // ---------- الشروح
 const secs=t=>esc(show(t)).replace(/((?:وَ?|فَ?)?قَ?وْ?لُ?هُ?\s*:?\s*(?:ﷺ\s*)?)(\([^()]{2,160}\))/g,'$1<b>$2</b>').replace(/^(\([^()]{1,160}\))/,'<b>$1</b>');
 async function sharh(el,k,h,n,job){
-  const[,name,st,,sahih,f]=SH[k];let d=await load(f+Math.floor(n/st)),e=d[n];
-  if(typeof e==='number')e=(await load(f+Math.floor(e/st)))[e];
+  const P=PS[k],[,name,st,,sahih,f]=P?[0,P.title,0,0,BOOK[book][3]]:SH[k];let d,e,x;
+  if(P){const at=P.at||toc.sh[k];x=(await load((P.files?`~${k}/`:k)+(at.filter(v=>v<=n).length-1)))[n];e={n:[n],t:x.x||[]}}
+  else{d=await load(f+Math.floor(n/st));e=d[n];if(typeof e==='number')e=(await load(f+Math.floor(e/st)))[e]}
   if(el.job!==job)return;
   const at_=k==='f'?h.a||[]:k==='i'?toc.r[h.b[0]]||[]:[], places=at_.length>1?`<div class="pl"><span>مواضعه في ${k==='i'?'هذا الشرح':'البخاري'}:</span>${at_.map(x=>`<button data-at="${x}" aria-pressed="${x===n}">${ar(x)}</button>`).join('')}</div>`:'';
   // الشرح قد يكون تحت موضع آخر للحديث، فيُذكر رقمه ورقم الموضع
   const own=h.b&&'wfi'.includes(k)?h.b[0]:h.m&&'dk'.includes(k)?h.m:n, here=own===n||e.n.includes(own), pan=!!el.closest('#panel');
-  const place=`${sahih} ${ar(own)}${here?'':'، وشرحه عند رقم '+ar(n)}`;
+  const place=x?x.t?[x.s||'رقم '+ar(x.o||n)+' في هذا الشرح',x.bab&&show(x.bab)].filter(Boolean).join('، '):`${sahih} ${no(h)}`:`${sahih} ${ar(own)}${here?'':'، وشرحه عند رقم '+ar(n)}`;
   const ps=a=>a.map(t=>`<p>${secs(t)}</p>`).join('');
   const upTo=(i,len)=>{let s=0;while(i<e.t.length&&s<len)s+=e.t[i++].length;return i};
   let at=upTo(0,pan?9000:2600);
-  el.innerHTML=`<div class="sh"><h3>${name}</h3><p class="src">${place}${e.h?'، '+esc(show(e.h)).slice(0,400):''}</p>${places}<div class="tx">${ps(e.t.slice(0,at))}</div><div class="row"><button class="main" data-more>إكمال الشرح</button><button class="quiet" data-copysh>نسخ الشرح</button>${pan?'':'<button class="quiet" data-shut>إغلاق</button>'}</div></div>`;
+  el.innerHTML=`<div class="sh"><h3>${name}</h3><p class="src">${x?esc(place):place}${e.h?'، '+esc(show(e.h)).slice(0,400):''}</p>${places}${x?.t?`${x.w[0]||x.w[1]?`<div class="pl">${x.w[0]?`<button data-at="${x.w[0]}">السابق في الشرح</button>`:''}${x.w[1]?`<button data-at="${x.w[1]}">التالي في الشرح</button>`:''}</div>`:''}<div class="matn">${show(x.t).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}<div class="tx">${ps(e.t.slice(0,at))||'<p class="note">ليس تحته شرح مستقل.</p>'}</div><div class="row"><button class="main" data-more>إكمال الشرح</button><button class="quiet" data-copysh>نسخ الشرح</button>${pan?'':'<button class="quiet" data-shut>إغلاق</button>'}</div></div>`;
   const tx=el.querySelector('.tx'),more=el.querySelector('[data-more]');
   const grow=()=>{const z=pan?upTo(at,12000):e.t.length;tx.insertAdjacentHTML('beforeend',ps(e.t.slice(at,z)));at=z;if(at>=e.t.length)more.remove()};
   if(at>=e.t.length)more.remove();else more.onclick=grow;
   // في اللوحة الجانبية يُكمَل الشرح وحده عند النزول
   if(pan){const o=new IntersectionObserver(x=>{if(!more.isConnected)return o.disconnect();if(x[0].isIntersecting){grow();o.unobserve(more);if(more.isConnected)o.observe(more)}},{root:panel,rootMargin:'1500px'});if(more.isConnected)o.observe(more)}
-  el.querySelector('[data-copysh]').onclick=()=>copy(e.t.join('\n')+`\n[${name}، ${sahih} ${ar(n)}]`);
+  el.querySelector('[data-copysh]').onclick=()=>copy(e.t.join('\n')+`\n[${name}، ${x?place:sahih+' '+ar(n)}]`);
   el.querySelectorAll('[data-at]').forEach(x=>x.onclick=()=>sharh(el,k,h,+x.dataset.at,job).catch(()=>fail(el)))}
 // موسوعة الأحاديث النبوية: يُعرض النص كما نُشر دون تعديل، مع المصدر ورقم الإصدار ورابط الحديث
 async function ency(el,k,h,job){
@@ -255,7 +266,7 @@ wideQ.addEventListener('change',()=>{if(mode==='read'&&data[book]){const n=ls.ge
 // ---------- الحساب والمزامنة وكتبي الخاصة
 // الجداول: hadith_sync وhadith_books وhadith_parts، ولا يقرؤها إلا صاحب الحساب (المنع من الخادم). ولا علاقة لها بجلسة التطبيق الآخر على العنوان نفسه
 const API='https://omriwhzsihyoceqomeqn.supabase.co', KEY='sb_publishable_2VMvI2S7o_o6NZmbD2jFzA_68TQR5eQ';
-let sess=ls.get('sess',null), gone=ls.get('gone',{}), dirty=ls.get('dirty',{}), busy=null, again=false, state='', prog='';
+let sess=ls.get('sess',null), gone=ls.get('gone',{}), dirty=ls.get('dirty',{}), busy=null, again=false, state='', prog='', err='';
 const touch=k=>{dirty[k]=1;ls.set('dirty',dirty);if(sess){clearTimeout(touch.t);touch.t=setTimeout(sync,1500)}};
 // موضع القراءة لا يُؤرَّخ إلا إذا تغيّر، حتى لا يغلب فتحُ الكتاب موضعًا أحدث من جهاز آخر
 function setAt(b,n){const o=ls.get('at-'+b,null);if(o===n)return;ls.set('at-'+b,n);if(o===null&&n===data[b]?.[0]?.n)return;ls.set('ats-'+b,Math.max(Date.now(),ls.get('ats-'+b,0)+1));touch('p:'+b)}
@@ -307,15 +318,24 @@ addEventListener('online',sync);document.addEventListener('visibilitychange',()=
 
 // ملف الكتاب الخاص: ٤ أحرف SHN1، ثم طول الرأس (٤ بايت)، ثم الرأس JSON، ثم أجزاء مضغوطة يحدد الرأس مواضعها
 function unpack(buf){const v=new DataView(buf),u=new Uint8Array(buf);if(String.fromCharCode(...u.slice(0,4))!=='SHN1')throw Error('هذا ليس ملف كتاب من ملفات التطبيق.');
-  const n=v.getUint32(4,true),h=JSON.parse(new TextDecoder().decode(u.slice(8,8+n))),F={};if(!/^[a-z][a-z0-9]{0,20}$/.test(h.id)||BOOK[h.id]&&!mine[h.id])throw Error('ملف الكتاب غير صالح.');
+  const n=v.getUint32(4,true),h=JSON.parse(new TextDecoder().decode(u.slice(8,8+n))),F={};if(!/^[a-z][a-z0-9]{0,20}$/.test(h.id)||BOOK[h.id]&&!mine[h.id]&&!PUB.has(h.id))throw Error('ملف الكتاب غير صالح.');if(PUB.has(h.id))throw Error(`«${h.title}» موجود في التطبيق، فلا يحتاج إلى رفع.`);if(h.of&&h.type!=='sharh')throw Error(`هذه نسخة قديمة من «${h.title}». ارفع النسخة الجديدة.`);
   for(const[k,[o,l]]of Object.entries(h.files||{})){if(8+n+o+l>u.length)throw Error('الملف ناقص. نزّله مرة أخرى.');F[k]=u.slice(8+n+o,8+n+o+l)}return[h,F]}
 async function keepBook(buf,sent){const[h,F]=unpack(buf);
   await my.tx(['books','files'],'readwrite',t=>{const f=t.objectStore('files');f.delete(IDBKeyRange.bound(h.id+'/',h.id+'/\uffff'));for(const k in F)f.put(F[k],h.id+'/'+k);if(!sent)f.put(new Uint8Array(buf),h.id+'/@raw');t.objectStore('books').put({...h,files:Object.keys(F),size:buf.byteLength,sent},h.id)});
   delete data[h.id];for(const k in cache)if(k.startsWith(`~${h.id}/`))delete cache[k];navigator.storage?.persist?.().catch?.(()=>{});await shelf();return h}
+const fontUrl={};
 // يضع الكتب الخاصة المحفوظة على الجهاز في مواضعها
 async function shelf(){
-  const A=await my.all();for(const b in mine)if(!A.some(x=>x.id===b)){delete BOOK[b];delete RANK[b];delete data[b]}mine={};
-  for(const h of A){mine[h.id]=h;if(h.type==='book'){BOOK[h.id]=Object.assign([h.name,h.by,null,h.short,h.cite],{c:h.hue,tab:h.tab,find:h.find||h.short});RANK[h.id]=h.rank}}
+  const A=await my.all();for(const b in mine)if(!A.some(x=>x.id===b)){delete BOOK[b];delete RANK[b];delete data[b]}for(const k in PS)if(PS[k].files)delete PS[k];mine={};data={};
+  for(const h of A){
+    // كتاب صار من كتب التطبيق العامة، أو نسخة قديمة من شرح: لا تُعرض
+    if(PUB.has(h.id)||h.of&&h.type!=='sharh')continue;if(h.type==='sharh')PS[h.id]=h;
+    mine[h.id]=h;if(h.type==='book'){BOOK[h.id]=Object.assign([h.name,h.by,null,h.short,h.cite],{c:h.hue,tab:h.tab,find:h.find||h.short});RANK[h.id]=h.rank-100}}
+  // خط خاص: أوزانه في ملفه كما هي، ويُضاف إلى «نوع الخط» على أجهزة صاحبه وحدها
+  FONTS.length=6;$('#myfont')?.remove();let css='';
+  for(const h of A)if(h.type==='font')for(const f of h.fonts){FONTS.push([f.key,f.name]);css+=`[data-font=${f.key}]{--matn:${f.key},Honor,Matn,serif}`;
+    for(const[w,k]of f.w)css+=`@font-face{font-family:${f.key};src:url(${fontUrl[h.id+h.ver+k]??=URL.createObjectURL(new Blob([await my.get('files',h.id+'/'+k)],{type:'font/woff2'}))}) format("woff2");font-weight:${w};size-adjust:${f.size||100}%}`}
+  if(css){const e=document.createElement('style');e.id='myfont';e.textContent=css;document.head.append(e)}
   // ملف روابط الصوت يُضاف وحده دون إعادة رفع الكتاب
   for(const h of A)if(h.type==='links'&&mine[h.for])mine[h.for].audio=h.audio}
 function restock(){if(!BOOK[book])book='b';drawTabs();if(mode==='read')read(book);else route()}
@@ -323,7 +343,7 @@ const b64=u=>new Promise((ok,no)=>{const r=new FileReader;r.onload=()=>ok(r.resu
 const PART=1200000;
 async function books(){
   let change=false;
-  for(const h of await my.all()){if(h.sent)continue; // ما لم يكتمل رفعه يُستأنف
+  for(const h of await my.all()){if(h.sent||PUB.has(h.id))continue; // ما لم يكتمل رفعه يُستأنف
     const raw=await my.get('files',h.id+'/@raw');if(!raw)continue;const n=Math.ceil(raw.length/PART),q=`book=eq.${h.id}&ver=eq.${encodeURIComponent(h.ver)}`;
     const have=new Set((await api(`hadith_parts?select=n&${q}`)).map(x=>x.n));
     for(let i=0;i<n;i++)if(!have.has(i)){prog=`يُرفع «${h.title}»: ${ar(Math.round(i/n*100))}٪`;paint();await up('hadith_parts','uid,book,ver,n',[{book:h.id,ver:h.ver,n:i,data:await b64(raw.slice(i*PART,(i+1)*PART))}])}
@@ -331,13 +351,13 @@ async function books(){
     await api(`hadith_parts?book=eq.${h.id}&ver=neq.${encodeURIComponent(h.ver)}`,{method:'DELETE'});
     await my.tx(['books','files'],'readwrite',t=>{t.objectStore('files').delete(h.id+'/@raw');t.objectStore('books').put({...h,sent:true},h.id)})}
   const R=await api('hadith_books?select=book,ver,parts,size,name'),L=await my.all();
-  for(const r of R){if(L.find(x=>x.id===r.book)?.ver===r.ver)continue;
+  for(const r of R){if(PUB.has(r.book)||L.find(x=>x.id===r.book)?.ver===r.ver)continue;
     const P=[];for(let i=0;i<r.parts;i++){prog=`يُحمَّل «${r.name}»: ${ar(Math.round(i/r.parts*100))}٪`;paint();
       const d=(await api(`hadith_parts?select=data&book=eq.${r.book}&ver=eq.${encodeURIComponent(r.ver)}&n=eq.${i}`))[0];if(!d)throw Error('نسخة الكتاب في الحساب غير مكتملة.');P.push(Uint8Array.from(atob(d.data),c=>c.charCodeAt(0)))}
     if(!sess)return;await keepBook(await new Blob(P).arrayBuffer(),true);change=true}
-  for(const x of L)if(x.sent&&!R.some(r=>r.book===x.id)){await my.wipe(x.id);change=true}
+  for(const x of L)if(x.sent&&!R.some(r=>r.book===x.id)||PUB.has(x.id)&&x.sent&&await caches.open(DATA).then(async c=>c.match(url(PS[x.id]?x.id+'0':x.id,await list()))).catch(()=>0)){await my.wipe(x.id);change=true}
   if(change){await shelf();restock()}}
-async function addBooks(list){for(const f of list){try{const h=await keepBook(await f.arrayBuffer(),false);toast(`أُضيف «${h.title}»`)}catch(e){prog='';state=e.message||'تعذّرت قراءة الملف.';paint();return}}restock();account();sync()}
+async function addBooks(list){err='';for(const f of list){try{const h=await keepBook(await f.arrayBuffer(),false);toast(`أُضيف «${h.title}»`)}catch(e){err=e.message||'تعذّرت قراءة الملف.';break}}restock();account();sync()}
 async function logout(force){
   await sync();if(Object.keys(dirty).length&&!force){state='بعض ما حفظته لم يصل إلى حسابك بعد. اتصل بالإنترنت ثم أعد الخروج.';return paint()}
   const t=sess?.at;keepSess(null);if(t)fetch(`${API}/auth/v1/logout?scope=local`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+t}}).catch(()=>{});
@@ -345,7 +365,7 @@ async function logout(force){
   for(const k of Object.keys(localStorage))if(/^sahihan-draft-/.test(k)&&mine[k.slice(14).split('-')[0]])localStorage.removeItem(k);
   ls.set('saved',saved);ls.set('gone',gone);dirty={};ls.set('dirty',dirty);localStorage.removeItem('sahihan-rev');
   await my.wipe();for(const k in cache)if(k[0]==='~')delete cache[k];await shelf();state='';restock();dlg.close();toast('خرجت من حسابك، ومُسحت كتبك الخاصة من هذا الجهاز')}
-function paint(){const e=$('#accs');if(e)e.textContent=prog||state;const l=$('#accb');if(l)l.innerHTML=Object.values(mine).filter(h=>h.type==='book'||h.type==='sharh').map(h=>`<div class="mb"><span>${esc(h.title)}${h.sent?'':' <small>(يُرفع)</small>'}</span><button class="quiet" data-rm="${h.id}">حذف</button></div>`).join('')||'<p class="note" style="padding:6px 0">لا كتب خاصة في حسابك بعد.</p>'}
+function paint(){const e=$('#accs');if(e)e.textContent=[err,prog||state].filter(Boolean).join(' ');const l=$('#accb');if(l)l.innerHTML=Object.values(mine).filter(h=>['book','sharh','font'].includes(h.type)).map(h=>`<div class="mb"><span>${esc(h.title)}${h.sent?'':' <small>(يُرفع)</small>'}</span><button class="quiet" data-rm="${h.id}">حذف</button></div>`).join('')||'<p class="note" style="padding:6px 0">لا كتب خاصة في حسابك بعد.</p>'}
 function account(){
   dlg.className='';
   if(!sess){dlg.innerHTML=`<h2>الدخول والمزامنة</h2><p class="src">يتزامن دفترك وموضع قراءتك بين أجهزتك. وما حفظته هنا قبل الدخول يُضم إلى حسابك.</p><form><label class="fld">البريد<input name="e" type="email" autocomplete="username" dir="ltr" required></label><label class="fld">كلمة السر<input name="p" type="password" autocomplete="current-password" dir="ltr" required></label><p class="src" id="accs" role="alert"></p><div class="row"><button class="main">دخول</button><button type="button" class="quiet" data-x>إغلاق</button></div></form>`;
@@ -368,8 +388,8 @@ function search(){
   view.innerHTML=`<div class="find"><input id="q" type="search" enterkeyhint="search" placeholder="كلمة أو جملة من الحديث" aria-label="بحث"></div><div class="seg">${[['all','الكل'],...order().map(b=>[b,BOOK[b].find||BOOK[b][3]])].map(x=>`<button data-sc="${x[0]}" aria-pressed="${x[0]===sc}">${x[1]}</button>`).join('')}</div><div id="res"></div>`;
   const q=$('#q');q.value=ls.get('q','');q.focus({preventScroll:true});if(q.value)q.select();
   const run=async()=>{const my=++sq,Q=norm(q.value),res=$('#res');ls.set('q',q.value);if(Q.length<2){res.innerHTML='<p class="note">التشكيل والهمزات لا تؤثر في البحث.</p>';return}
-    res.innerHTML='<p class="note">يبحث…</p>';const ws=Q.split(' '),ex=[],al=[];
-    for(const b of sc==='all'?order():[sc]){const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' '+(h.zq?norm(h.zq)+' ':'');if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
+    res.innerHTML='<p class="note">يبحث…</p>';const nt=res.firstChild,ws=Q.split(' '),ex=[],al=[];
+    for(const b of sc==='all'?order():[sc]){nt.textContent=`يبحث في ${BOOK[b].find||BOOK[b][3]}…`;const R=await getBook(b);for(let i=0;i<R.length;i++){const h=R[i];h.z??=' '+norm(h.t)+' '+(h.zq?norm(h.zq)+' ':'');if(h.z.includes(Q))ex.push([b,h]);else if(ws.length>1&&ws.every(w=>h.z.includes(w)))al.push([b,h]);if(i%700===699){await new Promise(r=>setTimeout(r));if(my!==sq)return}}}
     if(my!==sq||mode!=='search')return;const A=[...ex,...al];let n=0;
     res.innerHTML=`<p class="note">${A.length?'عدد النتائج '+ar(A.length)+(al.length&&ex.length?`، منها ${ar(ex.length)} باللفظ نفسه`:''):'لا نتائج. جرّب كلمات أقل.'}</p>`;
     const more=()=>{res.querySelector('.main')?.remove();res.insertAdjacentHTML('beforeend',A.slice(n,n+40).map(x=>hitRow(...x,ws)).join(''));n+=40;if(n<A.length){res.insertAdjacentHTML('beforeend','<button class="main" style="margin-top:14px">المزيد</button>');res.querySelector('.main').onclick=more}};more()};
@@ -423,7 +443,7 @@ function settings(){
    <div class="set"><p>المظهر</p><div class="three">${[['auto','حسب الجهاز'],['light','فاتح'],['dark','ليلي']].map(x=>`<button data-th="${x[0]}" aria-pressed="${set.theme===x[0]}">${x[1]}</button>`).join('')}</div></div>
    <div class="set"><p>الحساب<span>${sess?esc(sess.email):''}</span></p><button class="quiet" data-acc>${sess?'حسابي وكتبي الخاصة':'الدخول والمزامنة'}</button></div>
    <div class="set"><p>دون إنترنت</p><div id="off"></div></div>
-   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>اختصار صحيح البخاري للقرطبي (ت ٦٥٦هـ)، وحركاته أُكملت من نص صحيح البخاري في الكلمة المطابقة من الحديث نفسه، وما لم يطابق تُرك كما هو.<br>تلخيص صحيح مسلم للقرطبي (ت ٦٥٦هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ)، في «كتب أخرى».</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، وفتح الباري لابن رجب (من أول الإيمان إلى السهو، وفيه مواضع ناقصة في الأصل)، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
+   <details><summary>عن الكتب</summary><p>مختصر البخاري: التجريد الصريح للزبيدي (ت ٨٩٣هـ).<br>اختصار صحيح البخاري للقرطبي (ت ٦٥٦هـ)، وحركاته أُكملت من نص صحيح البخاري في الكلمة المطابقة من الحديث نفسه، وما لم يطابق تُرك كما هو.<br>تلخيص صحيح مسلم للقرطبي (ت ٦٥٦هـ).<br>مختصر مسلم للمنذري (ت ٦٥٦هـ)، في «كتب أخرى».<br>سنن أبي داود، وجامع الترمذي، وسنن النسائي (المجتبى)، وسنن ابن ماجه، وموطأ مالك (رواية يحيى الليثي)، ومسند أحمد، وعمدة الأحكام، وبلوغ المرام.</p><p>الثخين الملوّن في المتن هو قول النبي ﷺ وحده. مُيّز بمقابلة روايات الصحيحين ومراجعة المواضع المشتبهة، فإن وجدت موضعًا فيه خطأ فأخبر به.</p><p>الشروح: فتح الباري لابن حجر، وفتح الباري لابن رجب (من أول الإيمان إلى السهو، وفيه مواضع ناقصة في الأصل)، والتوشيح والديباج للسيوطي، والمنهاج للنووي. ومعاني الكلمات من موسوعة الأحاديث النبوية وكتاب الحميدي في الغريب.<br>وشروح السنن وغيرها: ${Object.values(PS).filter(x=>!x.files).map(x=>x.title).join('، و')}.</p><p>«الشرح الميسر» و«الفوائد» و«معاني الكلمات» من موسوعة الأحاديث النبوية (HadeethEnc.com)، الإصدار ١٫٩٫٠، بنصها دون تعديل. ورُبطت بالأحاديث آليًّا، ويُذكر فوق الشرح لفظ الحديث المشروح.</p><p>النصوص من المكتبة الشاملة. رُبطت الأحاديث بأرقام الصحيحين وبالشروح والغريب آليًّا بمطابقة الألفاظ، فراجع الأصل عند الاحتجاج.</p></details>
    <div class="row"><button class="main" data-x>إغلاق</button><button class="quiet" data-reset>إعادة الخط إلى الأصل</button></div>`;dlg.scrollTop=y;
    offline($('#off'));
    dlg.querySelectorAll('[data-font]').forEach(x=>x.onclick=()=>{keepPlace(()=>{set.font=x.dataset.font;applySet()});dlg.querySelectorAll('[data-font]').forEach(y=>y.setAttribute('aria-pressed',y===x))});
@@ -457,8 +477,10 @@ const open=h=>()=>{if(location.hash===h)return route();Y[h]=0;location.hash=h};
 $('#go-search').onclick=open('#search');$('#go-gharib').onclick=open('#gharib');$('#go-saved').onclick=open('#daftari');$('#go-set').onclick=settings;
 if('scrollRestoration'in history)history.scrollRestoration='manual';
 
-function drawTabs(){const u=under(),L=order().filter(b=>!u.includes(b)),el=$('.tabs');el.classList.toggle('many',L.length+!!u.length>3);
-  el.innerHTML=L.map(b=>`<button data-book="${b}"><span class="lg">${esc(tab(b))}</span><span class="sm">${esc(BOOK[b][3])}</span><small>${esc(BOOK[b][1])}</small></button>`).join('')+(u.length?'<button id="others"><span class="lg">كتب أخرى</span><span class="sm">أخرى</span><small>'+ar(u.length)+'</small></button>':'')}
+function drawTabs(){const u=under(),L=order().filter(b=>!u.includes(b)),el=$('.tabs');
+  el.innerHTML=L.map(b=>`<button data-book="${b}" data-c="${hue(b)}">${esc(tab(b))}${BOOK[b][1]?` <small>${esc(BOOK[b][1])}</small>`:''}</button>`).join('')+(u.length?'<button id="others">كتب أخرى</button>':'')}
+// عجلة الفأرة تحرّك شريط الكتب
+$('.tabs').addEventListener('wheel',e=>{const t=e.currentTarget;if(!e.deltaX&&t.scrollWidth>t.clientWidth){e.preventDefault();t.scrollLeft-=e.deltaY}},{passive:false});
 applySet();
 load('toc').then(async t=>{toc=t;await shelf().catch(()=>{});if(BOOK[want])book=want;drawTabs();body.dataset.b=hue(book);await route();setTimeout(offer,2500);sync()}).catch(bad);
 if('serviceWorker'in navigator&&/^https|localhost|127/.test(location.origin)){

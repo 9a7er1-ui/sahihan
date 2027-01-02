@@ -34,5 +34,17 @@ Q = rd('qb')
 need('القرطبي على البخاري', "qb:Object.assign(" in js and len({h['n'] for h in Q}) == len(Q) and sum(1 for h in Q if h.get('b')) >= 3150 and sum(1 for h in Q if h.get('gq')) >= 540 and 'الغريب والتنبيهات للقرطبي' in js and 'babs(h.bb)' in js)
 M = rd('qm')
 need('القرطبي على مسلم', "qm:Object.assign(" in js and "new Set(['m'," in js and len({h['n'] for h in M}) == len(M) and sum(1 for h in M if h.get('m')) >= 2930)
+P = {'awn': 'abudawud', 'tuhfa': 'tirmidhi', 'sindina': 'nasai', 'sindiim': 'ibnmajah', 'zurqani': 'muwatta', 'ihkam': 'umda', 'subul': 'bulugh'}
+W = {k: rd(k) for k in ('abudawud', 'tirmidhi', 'nasai', 'ibnmajah', 'muwatta', 'musnad', 'umda', 'bulugh')}
+for k, n in {'abudawud': 5274, 'tirmidhi': 4035, 'nasai': 5758, 'ibnmajah': 4340, 'muwatta': 2890, 'musnad': 27803, 'umda': 414, 'bulugh': 1564}.items():
+    D = W[k]; need('عدد أحاديث ' + k, len(D) >= n and len({h['n'] for h in D}) == len(D)); need('أبواب ' + k, all(0 <= h['c'] < len(T[k]) for h in D))
+    need('مقاطع ' + k, all(sum(x[0] for x in h['v']) == len(h['t']) for h in D if h.get('v')))
+    need('شروح الصحيحين في ' + k, all(f"{'n' if f == 'k' else f}{h[f] // s}" in L for h in D for f, s in (('f', 250), ('w', 2000), ('k', 400), ('d', 1600)) if h.get(f)))
+for s, b in P.items():
+    at = T['sh'][s]; X = [rd(f'{s}{i}') for i in range(len(at))]; ids = {k for x in X for k in x}; H = [h for h in W[b] if h.get(s)]
+    need('شرح ' + s, len(H) >= {'awn': 5049, 'tuhfa': 3761, 'sindina': 2171, 'sindiim': 3671, 'zurqani': 2501, 'ihkam': 382, 'subul': 1562}[s] and all(str(h[s]) in ids for h in H) and s + ':' in js)
+need('الشرح ليس في الشريط', not any(s in T for s in P) and 'own(h,0)' in js)
+need('شريط الكتب الملون', '.tabs' in css and all(f'[data-c={c}]' in css for c in ('b', 'm', 'dw', 'tr', 'ns', 'mj', 'ml', 'ah', 'um', 'bl')))
+need('شرح خاص وخط خاص', "h.type==='sharh'" in js and "h.type==='font'" in js)
 need('لا أثر للكتاب المحذوف', 'j' not in T and 'j' not in L)
 print('PASS' if not bad else 'FAIL: ' + '، '.join(bad)); sys.exit(bool(bad))
