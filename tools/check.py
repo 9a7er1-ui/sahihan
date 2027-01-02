@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """يتحقق أن الميزات المعتمدة موجودة وأن البيانات سليمة: python3 tools/check.py"""
-import gzip, hashlib, json, os, sys
+import re, gzip, hashlib, json, os, sys
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 js, css, html, sw = (open(f).read() for f in ('app.js', 'app.css', 'index.html', 'sw.js'))
 bad = []
@@ -46,5 +46,9 @@ for s, b in P.items():
 need('الشرح ليس في الشريط', not any(s in T for s in P) and 'own(h,0)' in js)
 need('شريط الكتب الملون', '.tabs' in css and all(f'[data-c={c}]' in css for c in ('b', 'm', 'dw', 'tr', 'ns', 'mj', 'ml', 'ah', 'um', 'bl')))
 need('شرح خاص وخط خاص', "h.type==='sharh'" in js and "h.type==='font'" in js)
+GW = {e['w']: e['x'] for e in G} if (G := rd('g')) else {}
+strip = lambda t: re.sub('[\u064b-\u0652\u0670]', '', t)
+GS = {strip(k): strip(v) for k, v in GW.items()}
+need('الغريب بعد تصحيح المنزاح', len(G) >= 3955 and GS.get('كبا يكبو') == 'عثر' and GS.get('الكظم') == 'الإمساك' and GS.get('أرصده') == 'أي أعده' and 'والنضخ' in GS)
 need('لا أثر للكتاب المحذوف', 'j' not in T and 'j' not in L)
 print('PASS' if not bad else 'FAIL: ' + '، '.join(bad)); sys.exit(bool(bad))
