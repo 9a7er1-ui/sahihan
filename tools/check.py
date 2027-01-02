@@ -57,5 +57,9 @@ need('الغريب بعد تصحيح المنزاح', len(G) >= 3955 and GS.get(
 for name, x in {'ترتيب الكتب': 'function arrange(', 'الترتيب الأصلي': 'الترتيب الأصلي', 'تعديل النص': 'function editText(', 'تعديلاتي': 'function myEdits(', 'الضغطة المطولة': 'setSel(b,u,u)', 'إلى دفتري': '>إلى دفتري</button>', 'فوائد بمصادرها': 'function notesOf(', 'التصنيف': 'function tagged(', 'البطاقات': 'function paintCard(', 'بطاقاتي': 'بطاقاتي', 'تصدير Word': 'function wordFile(', 'نسخة احتياطية': 'data-bk', 'السحب بين الأحاديث': 'step(dx>0?1:-1)', 'منع انطفاء الشاشة': 'منع انطفاء الشاشة'}.items(): need(name, x in js)
 need('الإعدادات', '>الإعدادات</button>' in html and 'id="selbar"' in html)
 need('نص الموسوعة لا يُعدَّل', 'sh.T&&b.matches' in js and js.count('sh.T=T') == 1)
+need('السهم كلما نزل القارئ', 'up.hidden=top()<=400' in js)
+import gzip as _g, json as _j
+need('لا مقدمات قبل أول حديث', not any('مقدمة' in (x[0] or '') for b in ('umda', 'bulugh', 'riyad', 'arbaun') for x in _j.load(_g.open(f'data/{b}.json.gz'))[0].get('bb', [])))
+need('ترتيب أزرار الحديث', "LONG=['f','i','k'], SHORT=['w','d']" in js and 'f(KA(h))+listen(b,h)+f(KB(h))' in js and '...own(h,0),...sahih(h,LONG),...own(h,1),...sahih(h,SHORT)]' in js)
 need('لا أثر للكتاب المحذوف', 'j' not in T and 'j' not in L)
 print('PASS' if not bad else 'FAIL: ' + '، '.join(bad)); sys.exit(bool(bad))
