@@ -32,7 +32,7 @@ const under=()=>{const r=new Set(['m',...Object.values(mine).flatMap(x=>x.replac
 const order=()=>Object.keys(BOOK).sort((a,b)=>(RANK[a]??99)-(RANK[b]??99));
 // الشروح: [الزر، الكتاب وصاحبه، عدد الأحاديث في الملف، رقمه في الشاملة، الصحيح، الملف]
 const SH={f:['فتح الباري','فتح الباري لابن حجر العسقلاني (ت ٨٥٢هـ)',250,1673,'البخاري','f'],i:['شرح ابن رجب','فتح الباري لابن رجب الحنبلي (ت ٧٩٥هـ)',200,137,'البخاري','i'],w:['التوشيح','التوشيح للسيوطي (ت ٩١١هـ)',2000,18176,'البخاري','w'],k:['شرح النووي','المنهاج للنووي (ت ٦٧٦هـ)',400,1711,'مسلم','n'],d:['الديباج','الديباج للسيوطي (ت ٩١١هـ)',1600,1712,'مسلم','d']};
-const ORDER=['f','i','w','k','d'];
+const LONG=['f','i','k'], SHORT=['w','d']; // الموسعة قبل شرحي السيوطي المختصرين
 // شرح ابن رجب بلغ أثناء كتاب السهو، وبه بياض. toc.i: رقم الحديث في البخاري وطول شرحه، وtoc.r: مواضعه المطابقة لفظًا في هذا الشرح. يُفتح عند رقم الحديث، فإن قصر شرحه هناك فعند أطول مواضعه
 const rajab=h=>{const L=toc.i||{},o=h.b?.[0];return !o?0:L[o]>=600?o:[o,...(toc.r?.[o]||[])].reduce((m,x)=>(L[x]||0)>(L[m]||0)?x:m,0)};
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('sahihan-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('sahihan-'+k,JSON.stringify(v))}catch{}}};
@@ -106,17 +106,21 @@ const audio=(b,h)=>mine[b]?.audio?.find(x=>h.n>=x[0]&&h.n<=x[1])?.[2];
 const listen=(b,h)=>{const u=audio(b,h);return u?`<a class="au" href="${esc(u)}" target="_blank" rel="noopener">استماع</a>`:''};
 // الأزرار التي لها محتوى فقط
 // e رقم الحديث في الموسوعة، وy ما فيه منها: ١ معانٍ، ٢ شرح، ٤ فوائد. وfn حواشي الكتاب الخاص
-// شروح الكتاب نفسه أولًا، ثم شروح الصحيحين، ثم الشرح الخاص لصحيح مسلم (يُربط برقم مسلم)
-const own=(h,m)=>Object.keys(PS).filter(k=>h[k]&&(PS[k].of==='m')==m).map(k=>[k,PS[k].name]);
-const kinds=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...(h.bx?[['c','أبواب البخاري']]:[]),...own(h,0),...ORDER.filter(k=>h[k]).map(k=>[k,SH[k][0]]),...own(h,1),['l','روابط']];
-const chips=(h,on)=>kinds(h).map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');
+// الترتيب واحد في كل الكتب، وما لا محتوى له لا يظهر: المعاني، فالشرح الميسر، فالشروح الموسعة، فالاستماع، فالفوائد، فالحاشية، فالأبواب، فالروابط.
+// والشروح الموسعة: شرح الكتاب نفسه، ثم فتح الباري وابن رجب والنووي، ثم الشرح الخاص لصحيح مسلم (يُربط برقم مسلم)، ثم التوشيح والديباج
+const own=(h,m)=>Object.keys(PS).filter(k=>h[k]&&(PS[k].of==='m')==m).sort((a,b)=>PUB.has(b)-PUB.has(a)||(PUB.has(a)?0:a<b?-1:1)).map(k=>[k,PS[k].name]);
+const sahih=(h,A)=>A.filter(k=>h[k]).map(k=>[k,SH[k][0]]);
+const KA=h=>[...(h.g?.length||h.y&1||h.fn||h.gq?[['g','معاني الكلمات']]:[]),...(h.y&2?[['x','الشرح الميسر']]:[]),...own(h,0),...sahih(h,LONG),...own(h,1),...sahih(h,SHORT)];
+const KB=h=>[...(h.y&4?[['v','الفوائد']]:[]),...(h.hx?[['h','الحاشية']]:[]),...(h.bx?[['c','أبواب البخاري']]:[]),['l','روابط']];
+const kinds=h=>[...KA(h),...KB(h)];
+const chips=(b,h,on)=>{const f=A=>A.map(([k,t])=>`<button data-sh="${k}" aria-expanded="${k===on}">${t}</button>`).join('');return f(KA(h))+listen(b,h)+f(KB(h))};
 // أبواب في الكتاب ليس تحتها حديث مرقم: [الباب، نصه]، تُعرض قبل الحديث التالي (bb) أو بعد آخر حديث في الكتاب (af)
 const babs=A=>(A||[]).map(([t,x])=>`${t?`<p class="bab">${esc(show(t))}</p>`:''}${x?`<div class="matn pre">${show(x).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`).join('');
 const noteBtn=(id,on)=>{const n=notesOf(id).length;return `<button data-sh="n" aria-expanded="${!!on}" class="${n?'on':''}">${noteName(n)}</button>`};
 function card(b,h,prev){
   const s=saved[key(b,h)]||{};
   const ref=[h.b&&'البخاري '+h.b.map(ar).join('، '),h.m&&'مسلم '+ar(h.m)].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
-  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||notesOf(key(b,h)).length?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${babs(h.bb)}${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]||BOOK[b].plain?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre">${show(h.pre).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${listen(b,h)}${chips(h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(key(b,h))}<button data-copy>نسخ</button><button data-share>مشاركة</button></div><div class="slot"></div>${babs(h.af)}</article>`}
+  return `<article id="${b}-${h.n}" data-b="${b}" data-n="${h.n}" class="${s.fav||notesOf(key(b,h)).length?'kept':''}"><div class="top"><b>${no(h)}</b>${h.s?`<span>${esc(h.s)}</span>`:''}${ref}${h.r?'<span class="flag">يحتاج مراجعة</span>':''}</div>${babs(h.bb)}${h.bab&&h.bab!==prev?`<p class="bab">${mine[b]||BOOK[b].plain?'':'باب: '}${esc(show(h.bab))}</p>${h.pre?`<div class="matn pre">${show(h.pre).split('\n').map(p=>`<p>${esc(p)}</p>`).join('')}</div>`:''}`:''}<div class="matn">${matn(h)}</div><div class="acts">${chips(b,h)}<button data-save class="${s.fav?'on':''}" aria-pressed="${!!s.fav}">${s.fav?'محفوظ':'حفظ'}</button>${noteBtn(key(b,h))}<button data-copy>نسخ</button><button data-share>مشاركة</button></div><div class="slot"></div>${babs(h.af)}</article>`}
 
 // ---------- القراءة
 async function getBook(b){if(!data[b]){const p=mine[b],[r,,t]=await Promise.all([load(p?`~${b}/main`:b),G||load('g').then(x=>G=x),p&&load(`~${b}/toc`)]);if(t)toc[b]=t;for(const h of r){const n=rajab(h);if(n)h.i=n;if(h.g)h.g=h.g.filter(i=>G[i]?.w)}for(const k in PS){const s=PS[k];if(!s.files||s.of!==b&&s.of!=='m')continue;const X=await load(`~${k}/ix`);for(const h of r){const n=X[s.of==='m'?h.m:h.n];if(n)h[k]=n}}const F=new Set(boxes('e').filter(x=>x.k==='t'&&x.b===b).map(x=>x.n));if(F.size)for(const h of r)if(F.has(h.n))fixMatn(b,h);data[b]=r}return data[b]}
@@ -150,7 +154,7 @@ function pickHadith(h,k){
   if(!wide()||mode!=='read')return;
   const K=kinds(h).map(x=>x[0]);const last=ls.get('kind','f');
   k=k||(K.includes(last)?last:K[0]);
-  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${no(h)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${listen(book,h)}${chips(h,k)}${noteBtn(key(book,h),k==='n')}</div></div><div class="slot"></div>`;
+  panel.innerHTML=`<div class="phead"><div class="where"><strong>الحديث ${no(h)}</strong><button data-step="-1" aria-label="الحديث السابق" ${H[0]===h&&!ch?'disabled':''}>${ICON.up}</button><button data-step="1" aria-label="الحديث التالي">${ICON.down}</button><span class="zoom"><button data-z="fs2,-2" aria-label="تصغير خط الشرح">أ−</button><button data-z="fs2,2" aria-label="تكبير خط الشرح">أ+</button></span></div><div class="acts">${chips(book,h,k)}${noteBtn(key(book,h),k==='n')}</div></div><div class="slot"></div>`;
   panel.scrollTop=0;fill(panel.querySelector('.slot'),k,h)}
 function step(d){
   if(mode!=='read'||!cur)return;const i=H.indexOf(cur)+d;
@@ -533,13 +537,16 @@ function goNum(v){const n=+en(v);if(!n)return;const R=data[book],p=part(book,ch)
 // نافذة الكتابة لا تُغلق بضغطة خارجها حتى لا يضيع المكتوب
 dlg.onclick=e=>{if(e.target===dlg&&dlg.className!=='hold'||e.target.closest('[data-x]'))dlg.close()};
 
-// موضع القراءة، والسهم يظهر عند الصعود فقط حتى لا يغطي النص
-let goingUp=false,py=0;
+// موضع القراءة
 function track(){
-  $('#up').hidden=scrollY<700||!goingUp;
   if(mode!=='read'||wide())return;const a=$$('article').find(x=>x.getBoundingClientRect().bottom>160);if(a)setAt(book,+a.dataset.n)}
 addEventListener('scroll',()=>{clearTimeout(track.t);track.t=setTimeout(track,150)},{passive:true});
-$('#up').onclick=()=>scrollTo(0,0);
+// السهم يظهر كلما نزل القارئ، ويرجع بما نزل فيه آخر مرة: الصفحة، أو عمود الشرح وحده فيبقى الحديث في موضعه
+{const up=$('#up'),top=()=>upOf===panel?panel.scrollTop:scrollY;let upOf=null,raf=0;
+  const upd=()=>{raf=0;if(upOf===panel&&(!wide()||mode!=='read'||panel.scrollTop<=400))upOf=null;up.hidden=top()<=400;up.classList.toggle('pn',upOf===panel)};
+  const on=t=>()=>{upOf=t;raf||=requestAnimationFrame(upd)};
+  addEventListener('scroll',on(null),{passive:true});panel.addEventListener('scroll',on(panel),{passive:true});wideQ.addEventListener('change',upd);
+  up.onclick=()=>(upOf===panel?panel:window).scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})}
 wideQ.addEventListener('change',()=>{if(mode==='read'&&data[book]){const n=ls.get('at-'+book,null);if(wide())$$('article .slot').forEach(x=>x.innerHTML='');else panel.innerHTML='';read(book,null,n)}});
 
 // ---------- الحساب والمزامنة وكتبي الخاصة
@@ -755,7 +762,7 @@ async function route(){
     else if(m&&BOOK[m[1]])await read(m[1],null,+m[2]);
     else await read(BOOK[h.slice(1)]?h.slice(1):book)
   }catch{bad()}}
-let last=0;addEventListener('scroll',()=>{if(Math.abs(scrollY-py)>6){goingUp=scrollY<py;py=scrollY}if(location.hash===was)last=scrollY},{passive:true});
+let last=0;addEventListener('scroll',()=>{if(location.hash===was)last=scrollY},{passive:true});
 addEventListener('hashchange',route);
 const open=h=>()=>{if(location.hash===h)return route();Y[h]=0;location.hash=h};
 $('#go-search').onclick=open('#search');$('#go-gharib').onclick=open('#gharib');$('#go-saved').onclick=open('#daftari');$('#go-set').onclick=settings;

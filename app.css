@@ -209,7 +209,7 @@ details{padding:12px 0}summary{cursor:pointer;min-height:32px;font-weight:600}
  .phead .acts button{background:var(--page)}.phead .acts button[aria-expanded=true]{background:var(--bind)}
  .phead .acts{gap:6px}
  #panel .sh{margin:0;padding:0;background:none}
- #up{inset-inline:25% auto;margin:0}
+ #up{inset-inline:25% auto;margin:0}#up.pn{inset-inline:auto 22%}
  dialog.see{margin-inline:auto 12px;margin-top:calc(var(--head) + 8px)}
 }
 @media(min-width:1340px){
