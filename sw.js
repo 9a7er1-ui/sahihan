@@ -1,7 +1,7 @@
 // الصحيحان — العمل دون إنترنت. هذا الملف يُولَّد من tools/sw.template.js بالأمر: python3 tools/build.py
-const SHELL='sahihan-shell-da22861c2a', DATA='sahihan-data';
+const SHELL='sahihan-shell-1c78d818e4', DATA='sahihan-data';
 const FILES=["index.html", "app.css", "app.js", "files.json", "fflate.js", "manifest.json", "fonts/amiri-Bold.woff2", "fonts/amiri-Regular.woff2", "fonts/honorifics.woff2", "fonts/lateef-400.woff2", "fonts/lateef-700.woff2", "fonts/naskh-400.woff2", "fonts/naskh-700.woff2", "fonts/notosans-400.woff2", "fonts/notosans-700.woff2", "fonts/plex-400.woff2", "fonts/plex-600.woff2", "fonts/plexar-400.woff2", "fonts/plexar-700.woff2", "fonts/scheherazade-400.woff2", "fonts/scheherazade-700.woff2", "icons/apple-touch-icon.png", "icons/favicon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
-const CORE=["data/toc.json.gz?v=a6cc823037", "data/g.json.gz?v=825b1376d3", "data/b.json.gz?v=067706cedf", "data/m.json.gz?v=ce0f5fb239", "data/qb.json.gz?v=51ec3e7823", "data/qm.json.gz?v=a979302aa5"]; // الكتب والغريب والفهارس: تُحفظ عند أول فتح
+const CORE=["data/toc.json.gz?v=a7a0974893", "data/g.json.gz?v=825b1376d3", "data/b.json.gz?v=067706cedf", "data/m.json.gz?v=ce0f5fb239", "data/qb.json.gz?v=51ec3e7823", "data/qm.json.gz?v=a979302aa5"]; // الكتب والغريب والفهارس: تُحفظ عند أول فتح
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(SHELL);await c.addAll(FILES.map(u=>new Request(u,{cache:'reload'})));
   const d=await caches.open(DATA);await Promise.all(CORE.map(async u=>{if(!await d.match(u))await d.add(u).catch(()=>{})}));
